@@ -99,26 +99,6 @@ func TestPrintProfileSummaries_RendersAllRows(t *testing.T) {
 	}
 }
 
-func TestPickAnyProfile_EmptyMapReturnsEmpty(t *testing.T) {
-	cfg := &config.Config{Profiles: map[string]config.Profile{}}
-	if got := pickAnyProfile(cfg); got != "" {
-		t.Errorf("want empty, got %q", got)
-	}
-}
-
-func TestPickAnyProfile_ReturnsOneOfThem(t *testing.T) {
-	cfg := &config.Config{
-		Profiles: map[string]config.Profile{
-			"a": {},
-			"b": {},
-		},
-	}
-	got := pickAnyProfile(cfg)
-	if got != "a" && got != "b" {
-		t.Errorf("expected a or b, got %q", got)
-	}
-}
-
 func TestProfileNamesForError_SortedAndJoined(t *testing.T) {
 	cfg := &config.Config{
 		Profiles: map[string]config.Profile{"c": {}, "a": {}, "b": {}},

@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"strings"
 )
 
 const (
@@ -31,19 +32,28 @@ func (client *Client) ListAPIKeys() ([]APIKeyInfo, error) {
 	return apiKeys, nil
 }
 
-func (client *Client) CreateAPIKey(mode, name string) (*GeneratedAPIKey, error) {
-	if mode == "" {
-		return nil, fmt.Errorf("mode cannot be empty — use 'live' or 'test'")
+// Mode reports what the server actually issued, read from the key prefix.
+func (key *GeneratedAPIKey) Mode() string {
+	switch {
+	case strings.HasPrefix(key.PlainTextKey, KeyPrefixLive):
+		return "LIVE"
+	case strings.HasPrefix(key.PlainTextKey, KeyPrefixTest):
+		return "TEST"
+	default:
+		return "UNKNOWN"
 	}
+}
+
+// CreateAPIKey takes no mode: the API only issues LIVE keys.
+func (client *Client) CreateAPIKey(name string) (*GeneratedAPIKey, error) {
 	if name == "" {
 		return nil, fmt.Errorf("name cannot be empty — describe where the key will be used")
 	}
 
-	path := fmt.Sprintf("%s?mode=%s", apiKeysBasePath, mode)
 	body := map[string]string{"name": name}
 
 	var generatedKey GeneratedAPIKey
-	if postError := client.Post(path, body, &generatedKey); postError != nil {
+	if postError := client.Post(apiKeysBasePath, body, &generatedKey); postError != nil {
 		return nil, fmt.Errorf("failed to create API key: %w", postError)
 	}
 

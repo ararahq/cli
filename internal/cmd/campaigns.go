@@ -11,7 +11,9 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/ararahq/cli/internal/api"
+	"github.com/ararahq/cli/internal/hooks"
 	"github.com/ararahq/cli/internal/output"
+	"github.com/ararahq/cli/internal/settings"
 )
 
 const (
@@ -137,13 +139,28 @@ func runCampaignsCreate(command *cobra.Command, arguments []string) error {
 		Contacts:     contacts,
 	}
 
-	return runCampaignsCreateImpl(client, GetOutputFormat(), os.Stdout, request, uuid.New().String())
+	resolvedSettings, _ := settings.Load("")
+
+	return runCampaignsCreateImpl(client, GetOutputFormat(), os.Stdout, request, uuid.New().String(), resolvedSettings)
 }
 
-func runCampaignsCreateImpl(client *api.Client, format output.Format, writer io.Writer, request api.CreateCampaignRequest, idempotencyKey string) error {
+func runCampaignsCreateImpl(client *api.Client, format output.Format, writer io.Writer, request api.CreateCampaignRequest, idempotencyKey string, resolvedSettings *settings.Resolved) error {
+	if hookError := runConfiguredHooks(hooks.EventPreCampaign, request, resolvedSettings); hookError != nil {
+		output.PrintError(fmt.Sprintf("Campaign not created, preCampaign hook failed: %s", hookError.Error()))
+		return hookError
+	}
+
 	response, createError := client.CreateCampaign(request, idempotencyKey)
 	if createError != nil {
+		_ = runConfiguredHooks(hooks.EventOnError, map[string]any{
+			"request": request,
+			"error":   createError.Error(),
+		}, resolvedSettings)
 		return fmt.Errorf("create campaign: %w", createError)
+	}
+
+	if hookError := runConfiguredHooks(hooks.EventPostCampaign, response, resolvedSettings); hookError != nil {
+		output.PrintWarning(fmt.Sprintf("postCampaign hook reported issues: %s", hookError.Error()))
 	}
 
 	if format == output.FormatJSON {

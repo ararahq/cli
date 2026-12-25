@@ -84,18 +84,20 @@ func NewClient(baseURL string, apiKey string) *Client {
 	}
 }
 
-func NewClientFromConfig() (*Client, error) {
+// NewClientFromConfig builds a client whose URL and key both come from the
+// same profile. explicitProfile is the --profile value, empty when absent.
+func NewClientFromConfig(explicitProfile string) (*Client, error) {
 	configuration, loadError := config.Load()
 	if loadError != nil {
 		return nil, fmt.Errorf("failed to load configuration: %w", loadError)
 	}
 
-	activeProfile, profileError := config.GetActiveProfile(configuration)
+	activeProfile, profileError := config.GetActiveProfile(configuration, explicitProfile)
 	if profileError != nil {
 		return nil, fmt.Errorf("failed to resolve active profile: %w", profileError)
 	}
 
-	apiKey, keyError := resolveAPIKey(configuration.CurrentProfile, activeProfile)
+	apiKey, keyError := resolveAPIKey(config.ResolveProfileName(configuration, explicitProfile), activeProfile)
 	if keyError != nil {
 		return nil, keyError
 	}

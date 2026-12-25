@@ -89,10 +89,7 @@ func commandAlreadyRegistered(rootCommand *cobra.Command, name string) bool {
 }
 
 func buildPluginEnv() map[string]string {
-	env := map[string]string{}
-	if globalProfile != "" {
-		env[pluginEnvProfile] = globalProfile
-	}
+	env := map[string]string{pluginEnvProfile: GetProfile()}
 	if globalOutputFormat != "" {
 		env[pluginEnvOutput] = globalOutputFormat
 	}

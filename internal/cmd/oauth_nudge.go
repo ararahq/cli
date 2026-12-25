@@ -58,7 +58,7 @@ func maybePrintOAuthNudge(command *cobra.Command) {
 	if loadError != nil {
 		return
 	}
-	profile, profileError := config.GetActiveProfile(configuration)
+	profile, profileError := config.GetActiveProfile(configuration, globalProfile)
 	if profileError != nil || profile == nil {
 		return
 	}

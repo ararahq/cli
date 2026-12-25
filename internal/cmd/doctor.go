@@ -199,7 +199,7 @@ func (doctor *Doctor) checkConfigFile() (CheckResult, *config.Config) {
 }
 
 func (doctor *Doctor) checkActiveProfile(configuration *config.Config) (CheckResult, *config.Profile) {
-	activeProfile, profileErr := config.GetActiveProfile(configuration)
+	activeProfile, profileErr := config.GetActiveProfile(configuration, doctor.profileName)
 	if profileErr != nil {
 		return CheckResult{
 			Name:        checkNameProfile,
@@ -211,7 +211,7 @@ func (doctor *Doctor) checkActiveProfile(configuration *config.Config) (CheckRes
 	return CheckResult{
 		Name:    checkNameProfile,
 		Status:  StatusOK,
-		Message: fmt.Sprintf("%s (mode=%s, api=%s)", configuration.CurrentProfile, activeProfile.Mode, activeProfile.APIURL),
+		Message: fmt.Sprintf("%s (mode=%s, api=%s)", config.ResolveProfileName(configuration, doctor.profileName), activeProfile.Mode, activeProfile.APIURL),
 	}, activeProfile
 }
 

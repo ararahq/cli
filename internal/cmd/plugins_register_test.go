@@ -25,9 +25,11 @@ func TestBuildPluginEnv_OmitsEmptyValues(t *testing.T) {
 	globalMode = ""
 	globalVerbose = false
 
+	t.Setenv("HOME", t.TempDir())
+
 	env := buildPluginEnv()
-	if len(env) != 0 {
-		t.Errorf("empty globals should produce empty env, got %v", env)
+	if len(env) != 1 || env[pluginEnvProfile] != "default" {
+		t.Errorf("empty globals should only carry the resolved profile, got %v", env)
 	}
 }
 

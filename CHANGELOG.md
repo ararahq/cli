@@ -7,6 +7,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `--profile`/`-p` is now honored by every command that talks to the API. Without
+  it, commands use the active profile (`logout`, `mode` and `whoami` used to
+  use `default`). An unknown profile is an error.
+- `--mode sandbox` and `--mode test` are refused instead of sending for real.
+- `keys create --mode TEST` is refused; it used to create a LIVE key.
+- `logout` and `profile remove` no longer make another account active by themselves.
+- `preCampaign`, `postCampaign` and `onError` hooks run on `campaigns create`.
+
 ### Removed
 
 - `arara listen` and telemetry. The `listen` command, the SSE event

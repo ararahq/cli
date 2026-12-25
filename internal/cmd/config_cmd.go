@@ -127,10 +127,7 @@ func runConfigGet(command *cobra.Command, arguments []string) error {
 }
 
 func applyConfigValue(configuration *config.Config, key string, value string) {
-	profileName := configuration.CurrentProfile
-	if profileName == "" {
-		profileName = "default"
-	}
+	profileName := config.ResolveProfileName(configuration, globalProfile)
 
 	profile, exists := configuration.Profiles[profileName]
 	if !exists {
@@ -155,10 +152,7 @@ func applyConfigValue(configuration *config.Config, key string, value string) {
 }
 
 func resolveConfigValue(configuration *config.Config, key string) string {
-	profileName := configuration.CurrentProfile
-	if profileName == "" {
-		profileName = "default"
-	}
+	profileName := config.ResolveProfileName(configuration, globalProfile)
 
 	profile := configuration.Profiles[profileName]
 
@@ -186,15 +180,12 @@ func resolveConfigValue(configuration *config.Config, key string) string {
 }
 
 func printConfigValues(configuration *config.Config) {
-	profileName := configuration.CurrentProfile
-	if profileName == "" {
-		profileName = "(none)"
-	}
+	profileName := config.ResolveProfileName(configuration, globalProfile)
 
 	fmt.Fprintf(os.Stdout, "  %-*s %s\n", configLabelWidth, "Profile:", profileName)
 	fmt.Fprintf(os.Stdout, "  %-*s %s\n", configLabelWidth, "Output:", configuration.Output)
 
-	profile := configuration.Profiles[configuration.CurrentProfile]
+	profile := configuration.Profiles[profileName]
 	apiURL := profile.APIURL
 	if apiURL == "" {
 		apiURL = config.DefaultAPIURL
