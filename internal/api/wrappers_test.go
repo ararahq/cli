@@ -68,7 +68,7 @@ func TestWrappers_HappyPaths(t *testing.T) {
 		{http.MethodGet, "/v1/contacts/stats", http.StatusOK, `{"total":42}`},
 
 		{http.MethodGet, "/v1/api-keys", http.StatusOK, `[{"id":"k1","prefix":"ara_test_","lastFour":"abcd","mode":"test"}]`},
-		{http.MethodPost, "/v1/api-keys?mode=test", http.StatusCreated, `{"plainTextKey":"ara_test_xxxxxxxxxx"}`},
+		{http.MethodPost, "/v1/api-keys", http.StatusCreated, `{"plainTextKey":"ara_test_xxxxxxxxxx"}`},
 		{http.MethodDelete, "/v1/api-keys/k1", http.StatusNoContent, ""},
 
 		{http.MethodGet, "/organizations/me/numbers", http.StatusOK, `[{"id":"n1","phoneNumber":"+5511"}]`},
@@ -137,13 +137,10 @@ func TestWrappers_HappyPaths(t *testing.T) {
 	if _, err := client.ListAPIKeys(); err != nil {
 		t.Errorf("ListAPIKeys: %v", err)
 	}
-	if _, err := client.CreateAPIKey("test", "ci-test"); err != nil {
+	if _, err := client.CreateAPIKey("ci-test"); err != nil {
 		t.Errorf("CreateAPIKey: %v", err)
 	}
-	if _, err := client.CreateAPIKey("", "ci-test"); err == nil {
-		t.Error("CreateAPIKey must reject empty mode")
-	}
-	if _, err := client.CreateAPIKey("test", ""); err == nil {
+	if _, err := client.CreateAPIKey(""); err == nil {
 		t.Error("CreateAPIKey must reject empty name")
 	}
 	if err := client.RevokeAPIKey("k1"); err != nil {
@@ -245,7 +242,7 @@ func TestWrappers_ServerErrorBubblesUp(t *testing.T) {
 		}},
 		{"GetContactStats", func() error { _, err := client.GetContactStats(); return err }},
 		{"ListAPIKeys", func() error { _, err := client.ListAPIKeys(); return err }},
-		{"CreateAPIKey", func() error { _, err := client.CreateAPIKey("test", "n"); return err }},
+		{"CreateAPIKey", func() error { _, err := client.CreateAPIKey("n"); return err }},
 		{"RevokeAPIKey", func() error { return client.RevokeAPIKey("k1") }},
 		{"ListNumbers", func() error { _, err := client.ListNumbers(); return err }},
 		{"CreateCampaign", func() error {

@@ -35,19 +35,19 @@ func init() {
 }
 
 func runWhoami(command *cobra.Command, arguments []string) error {
-	profileName := GetProfile()
-
 	configuration, loadError := config.Load()
 	if loadError != nil {
 		output.PrintError(fmt.Sprintf("Failed to load configuration: %s", loadError.Error()))
 		return loadError
 	}
 
-	activeProfile, profileError := config.GetActiveProfile(configuration)
+	activeProfile, profileError := config.GetActiveProfile(configuration, globalProfile)
 	if profileError != nil {
 		output.PrintError(fmt.Sprintf("No active profile: %s", profileError.Error()))
 		return profileError
 	}
+
+	profileName := config.ResolveProfileName(configuration, globalProfile)
 
 	apiKey, keyError := config.GetAPIKey(profileName)
 	if keyError != nil {

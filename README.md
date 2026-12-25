@@ -102,6 +102,12 @@ The CLI includes a rich Terminal UI built with [Bubble Tea](https://github.com/c
 - Live dashboard with auto-refresh every 30s (`arara status`)
 - Formatted output with colors and tables
 
+### Profiles and modes
+
+Every command acts on one profile: `--profile`/`-p` if given, otherwise the active profile (`arara profile switch`), otherwise `default`. A `-p` naming an unknown profile is an error. The exception is `arara login`, which creates the profile and writes to `default` when `-p` is absent.
+
+There is no sandbox: every send is real and billed, and `arara keys create` only creates LIVE keys. `--mode` accepts `live` or `production` only. To preview a send without paying, use `arara send --dry-run`.
+
 ### Secure Credential Storage
 
 Credentials are stored securely using your system's native keyring (macOS Keychain, Linux Secret Service, Windows Credential Manager) via [go-keyring](https://github.com/zalando/go-keyring).
@@ -185,6 +191,8 @@ exit 0   # non-zero on preSend / preCampaign aborts the operation
 
 Available events: `pre-send`, `post-deliver`, `pre-campaign`, `post-campaign`, `on-error`. Per-hook timeout via `hookTimeoutSeconds` (default 30s). `pre-*` events abort on non-zero exit; `post-*` and `on-error` log and continue.
 
+Hooks run for `arara send` with flags and for `arara campaigns create`. They do **not** run for the send wizard, the REPL, the MCP tools or `arara api`.
+
 ### Plugins
 
 Drop a binary named `arara-<name>` anywhere in `$PATH` (or in `plugins.searchPaths` from settings) and it shows up in `arara --help` automatically — same pattern as `git`, `kubectl`, `gh`.
@@ -201,7 +209,7 @@ arara promo                # → runs ~/bin/arara-promo
 arara settings set plugins.disabled "promo"   # disable
 ```
 
-Plugins receive global flags via env: `ARARA_PROFILE`, `ARARA_OUTPUT`, `ARARA_MODE`, `ARARA_VERBOSE`. They're invoked with `DisableFlagParsing` so all args go through verbatim.
+Plugins receive global flags via env: `ARARA_PROFILE`, `ARARA_OUTPUT`, `ARARA_MODE`, `ARARA_VERBOSE`. Global flags go **before** the plugin name (`arara -p client-b promo`); everything after the name goes through verbatim. The CLI itself does not read `ARARA_PROFILE`, so a plugin that calls `arara` again must pass `-p "$ARARA_PROFILE"`.
 
 ### User-Defined Slash Commands
 
@@ -269,8 +277,7 @@ arara commands which spend-today      # source file path
 {
   "arara": {
     "command": "arara",
-    "args": ["mcp"],
-    "env": { "ARARA_PROFILE": "production" }
+    "args": ["mcp", "--profile", "production"]
   }
 }
 ```

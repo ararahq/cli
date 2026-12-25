@@ -115,16 +115,29 @@ func Save(configuration *Config) error {
 	return nil
 }
 
-func GetActiveProfile(configuration *Config) (*Profile, error) {
-	if configuration.CurrentProfile == "" {
-		return nil, fmt.Errorf("no active profile set — run 'arara auth login' to configure")
+// ResolveProfileName is the single rule for which profile a command acts on:
+// the explicit --profile value, then current_profile, then "default".
+func ResolveProfileName(configuration *Config, explicit string) string {
+	if explicit != "" {
+		return explicit
+	}
+	if configuration != nil && configuration.CurrentProfile != "" {
+		return configuration.CurrentProfile
 	}
 
-	profile, exists := configuration.Profiles[configuration.CurrentProfile]
+	return defaultProfileName
+}
+
+// GetActiveProfile returns the profile picked by ResolveProfileName. A missing
+// profile is an error; it never falls back to another one.
+func GetActiveProfile(configuration *Config, explicit string) (*Profile, error) {
+	profileName := ResolveProfileName(configuration, explicit)
+
+	profile, exists := configuration.Profiles[profileName]
 	if !exists {
 		return nil, fmt.Errorf(
 			"profile %q not found in config — available profiles: %s",
-			configuration.CurrentProfile,
+			profileName,
 			availableProfileNames(configuration),
 		)
 	}

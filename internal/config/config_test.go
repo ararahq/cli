@@ -152,7 +152,7 @@ func TestGetActiveProfile_HappyPath(t *testing.T) {
 			"p": {APIURL: "https://x", Mode: "live", APIKey: "k"},
 		},
 	}
-	got, err := GetActiveProfile(configuration)
+	got, err := GetActiveProfile(configuration, "")
 	if err != nil {
 		t.Fatalf("GetActiveProfile: %v", err)
 	}
@@ -163,7 +163,7 @@ func TestGetActiveProfile_HappyPath(t *testing.T) {
 
 func TestGetActiveProfile_NoCurrentProfile(t *testing.T) {
 	configuration := &Config{Profiles: map[string]Profile{}}
-	if _, err := GetActiveProfile(configuration); err == nil {
+	if _, err := GetActiveProfile(configuration, ""); err == nil {
 		t.Error("expected error when current profile empty")
 	}
 }
@@ -173,7 +173,7 @@ func TestGetActiveProfile_ProfileMissing(t *testing.T) {
 		CurrentProfile: "ghost",
 		Profiles:       map[string]Profile{"other": {}},
 	}
-	_, err := GetActiveProfile(configuration)
+	_, err := GetActiveProfile(configuration, "")
 	if err == nil {
 		t.Fatal("expected error when current profile not in map")
 	}
@@ -187,7 +187,7 @@ func TestGetActiveProfile_FillsDefaults(t *testing.T) {
 		CurrentProfile: "p",
 		Profiles:       map[string]Profile{"p": {}},
 	}
-	got, err := GetActiveProfile(configuration)
+	got, err := GetActiveProfile(configuration, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,5 +206,39 @@ func TestAvailableProfileNames(t *testing.T) {
 	got := availableProfileNames(&Config{Profiles: map[string]Profile{"a": {}, "b": {}}})
 	if got != "a, b" && got != "b, a" {
 		t.Errorf("expected joined names, got %q", got)
+	}
+}
+
+func TestResolveProfileName_ExplicitThenCurrentThenDefault(t *testing.T) {
+	active := &Config{CurrentProfile: "current"}
+	cases := []struct {
+		configuration *Config
+		explicit      string
+		want          string
+	}{
+		{active, "flag", "flag"},
+		{active, "", "current"},
+		{&Config{}, "", "default"},
+		{nil, "", "default"},
+	}
+	for _, testCase := range cases {
+		if got := ResolveProfileName(testCase.configuration, testCase.explicit); got != testCase.want {
+			t.Errorf("ResolveProfileName(%+v, %q) = %q, want %q", testCase.configuration, testCase.explicit, got, testCase.want)
+		}
+	}
+}
+
+func TestGetActiveProfile_ExplicitNeverFallsBack(t *testing.T) {
+	configuration := &Config{
+		CurrentProfile: "p",
+		Profiles:       map[string]Profile{"p": {APIURL: "https://p"}, "q": {APIURL: "https://q"}},
+	}
+
+	got, err := GetActiveProfile(configuration, "q")
+	if err != nil || got.APIURL != "https://q" {
+		t.Fatalf("explicit profile: got %+v, err %v", got, err)
+	}
+	if _, err := GetActiveProfile(configuration, "typo"); err == nil {
+		t.Error("unknown explicit profile must be an error")
 	}
 }

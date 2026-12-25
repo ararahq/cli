@@ -352,7 +352,7 @@ func TestRunCampaignsCreateImpl_GoldenPath(t *testing.T) {
 		},
 	}
 
-	if err := runCampaignsCreateImpl(client, output.FormatText, buffer, request, "fixed-key-for-test"); err != nil {
+	if err := runCampaignsCreateImpl(client, output.FormatText, buffer, request, "fixed-key-for-test", nil); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	for _, expected := range []string{"camp_new", "q1-promo", "PENDING"} {
@@ -365,7 +365,7 @@ func TestRunCampaignsCreateImpl_GoldenPath(t *testing.T) {
 func TestRunCampaignsCreateImpl_ServerErrorReturnsError(t *testing.T) {
 	_, client := fakeAPIServerJSON(t, http.StatusInternalServerError, `{"error":{"code":"x","message":"y"}}`)
 	request := api.CreateCampaignRequest{Name: "x", TemplateName: "y", Contacts: []api.CampaignContact{{To: "+1"}}}
-	if err := runCampaignsCreateImpl(client, output.FormatText, &bytes.Buffer{}, request, "k"); err == nil {
+	if err := runCampaignsCreateImpl(client, output.FormatText, &bytes.Buffer{}, request, "k", nil); err == nil {
 		t.Fatal("expected error from 5xx")
 	}
 }

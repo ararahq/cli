@@ -182,17 +182,19 @@ func timed(commandName string, fn func() tea.Msg) tea.Cmd {
 // ── Model ────────────────────────────────────────────────────────
 
 type REPLModel struct {
-	input          textinput.Model
-	spinner        spinner.Model
-	outputLines    []string
-	apiClient      *api.Client
-	profileName    string
-	mode           string
-	width          int
-	height         int
-	executing      bool
-	ready          bool
-	placeholderIdx int
+	input       textinput.Model
+	spinner     spinner.Model
+	outputLines []string
+	apiClient   *api.Client
+	profileName string
+	// requestedProfile is the --profile value, empty when absent.
+	requestedProfile string
+	mode             string
+	width            int
+	height           int
+	executing        bool
+	ready            bool
+	placeholderIdx   int
 	// hasInteracted flips to true the first time the user runs a real
 	// command. The welcome banner collapses to a one-liner header from
 	// that point on so the result area gets the screen real estate it
@@ -870,7 +872,7 @@ func renderSlashCommandOutput(command commands.Command, stdout, stderr string, r
 
 func (repl REPLModel) initializeClient() tea.Cmd {
 	return func() tea.Msg {
-		apiClient, clientError := api.NewClientFromConfig()
+		apiClient, clientError := api.NewClientFromConfig(repl.requestedProfile)
 		if clientError != nil {
 			return commandErrorMsg{errorText: "Not logged in — run: arara login --key <your-key>"}
 		}
@@ -882,7 +884,7 @@ func (repl REPLModel) initializeClient() tea.Cmd {
 
 		return initClientMsg{
 			client:      apiClient,
-			profileName: configuration.CurrentProfile,
+			profileName: config.ResolveProfileName(configuration, repl.requestedProfile),
 			mode:        apiClient.Mode(),
 		}
 	}
@@ -929,7 +931,7 @@ func renderHelpText() string {
 	lines = append(lines, cmd("status", "Credits, delivery rate, stats"))
 	lines = append(lines, cmd("balance", "Wallet balance"))
 	lines = append(lines, cmd("keys", "List API keys"))
-	lines = append(lines, cmd("keys create <mode>", "Create new API key"))
+	lines = append(lines, cmd("keys create", "Create new LIVE API key"))
 	lines = append(lines, cmd("numbers", "Registered phone numbers"))
 	lines = append(lines, cmd("whoami", "Current profile and mode"))
 	lines = append(lines, "")
@@ -1251,11 +1253,14 @@ func (repl REPLModel) executeKeysCreateCommand(modeArg string) tea.Cmd {
 		if mode == "" {
 			mode = "LIVE"
 		}
-		if mode != "LIVE" && mode != "TEST" {
-			return commandErrorMsg{errorText: "Usage: keys create <LIVE|TEST>"}
+		if mode == "TEST" {
+			return commandErrorMsg{errorText: "TEST keys do not exist: the API only issues LIVE keys and has no sandbox. No key was created."}
+		}
+		if mode != "LIVE" {
+			return commandErrorMsg{errorText: "Usage: keys create [LIVE]"}
 		}
 
-		generatedKey, createError := repl.apiClient.CreateAPIKey(mode, replKeyName())
+		generatedKey, createError := repl.apiClient.CreateAPIKey(replKeyName())
 		if createError != nil {
 			return commandErrorMsg{errorText: fmt.Sprintf("Failed to create key: %s", createError.Error())}
 		}
@@ -1263,7 +1268,7 @@ func (repl REPLModel) executeKeysCreateCommand(modeArg string) tea.Cmd {
 		card := sCardHighlight.Width(60)
 		content := sSuccess.Render("✔ API Key Created") + "\n\n" +
 			sMuted.Render("  Key:  ") + sBold.Render(generatedKey.PlainTextKey) + "\n" +
-			sMuted.Render("  Mode: ") + renderModeBadge(mode) + "\n\n" +
+			sMuted.Render("  Mode: ") + renderModeBadge(generatedKey.Mode()) + "\n\n" +
 			sWarn.Render("  ⚠ Save this key — you won't see it again!")
 
 		return commandResultMsg{output: "\n" + card.Render(content) + "\n", raw: true}
@@ -1403,7 +1408,7 @@ func (repl REPLModel) renderConfig() string {
 	var profileLines []string
 	for profileName, profile := range configuration.Profiles {
 		marker := sDim.Render("  ○ ")
-		if profileName == configuration.CurrentProfile {
+		if profileName == config.ResolveProfileName(configuration, repl.requestedProfile) {
 			marker = sSuccess.Render("  ● ")
 		}
 		profileLines = append(profileLines, marker+sBold.Render(profileName)+
@@ -1788,8 +1793,9 @@ func truncateStr(input string, maxLength int) string {
 
 // ── Entry Point ──────────────────────────────────────────────────
 
-func RunREPL() error {
+func RunREPL(requestedProfile string) error {
 	replModel := NewREPLModel()
+	replModel.requestedProfile = requestedProfile
 	program := tea.NewProgram(replModel, tea.WithAltScreen())
 
 	_, runError := program.Run()

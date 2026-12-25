@@ -50,7 +50,7 @@ var keysRevokeCmd = &cobra.Command{
 }
 
 func init() {
-	keysCreateCmd.Flags().StringVar(&keysCreateModeFlag, "mode", defaultKeyMode, "key mode: LIVE or TEST")
+	keysCreateCmd.Flags().StringVar(&keysCreateModeFlag, "mode", defaultKeyMode, "key mode: LIVE only (the API issues no test keys)")
 	keysCreateCmd.Flags().StringVar(&keysCreateNameFlag, "name", "", "human-readable label (defaults to cli-<hostname>)")
 
 	keysCmd.AddCommand(keysListCmd)
@@ -105,7 +105,7 @@ func runKeysCreate(command *cobra.Command, arguments []string) error {
 	}
 
 	client.SetVerbose(IsVerbose())
-	return runKeysCreateImpl(client, GetOutputFormat(), os.Stdout, normalizedMode, resolveKeyName(keysCreateNameFlag))
+	return runKeysCreateImpl(client, GetOutputFormat(), os.Stdout, resolveKeyName(keysCreateNameFlag))
 }
 
 func resolveKeyName(flag string) string {
@@ -119,8 +119,8 @@ func resolveKeyName(flag string) string {
 	return "cli-" + hostname
 }
 
-func runKeysCreateImpl(client *api.Client, format output.Format, writer io.Writer, normalizedMode, name string) error {
-	generatedKey, createError := client.CreateAPIKey(normalizedMode, name)
+func runKeysCreateImpl(client *api.Client, format output.Format, writer io.Writer, name string) error {
+	generatedKey, createError := client.CreateAPIKey(name)
 	if createError != nil {
 		return fmt.Errorf("create API key: %w", createError)
 	}
@@ -129,15 +129,20 @@ func runKeysCreateImpl(client *api.Client, format output.Format, writer io.Write
 		return writeJSONIndentedTo(writer, generatedKey)
 	}
 
-	printCreatedKey(writer, generatedKey, normalizedMode)
+	printCreatedKey(writer, generatedKey)
 	return nil
 }
 
 func validateKeyMode(normalizedMode string, originalInput string) error {
-	if normalizedMode == "LIVE" || normalizedMode == "TEST" {
+	switch normalizedMode {
+	case "LIVE":
 		return nil
+	case "TEST":
+		return fmt.Errorf("TEST keys do not exist: the API only issues LIVE keys and has no sandbox. No key was created. " +
+			"To preview a send without paying, use 'arara send --dry-run'")
+	default:
+		return fmt.Errorf("invalid mode %q -- only LIVE keys can be created", originalInput)
 	}
-	return fmt.Errorf("invalid mode %q -- use LIVE or TEST", originalInput)
 }
 
 func runKeysRevoke(command *cobra.Command, arguments []string) error {
@@ -190,9 +195,9 @@ func printAPIKeysTable(out io.Writer, apiKeys []api.APIKeyInfo) {
 	writer.Flush()
 }
 
-func printCreatedKey(out io.Writer, generatedKey *api.GeneratedAPIKey, mode string) {
+func printCreatedKey(out io.Writer, generatedKey *api.GeneratedAPIKey) {
 	output.PrintWarning(keyWarningMessage)
 	fmt.Fprintln(out)
-	fmt.Fprintf(out, "  %-*s %s\n", keysResultPadding, "Mode:", mode)
+	fmt.Fprintf(out, "  %-*s %s\n", keysResultPadding, "Mode:", generatedKey.Mode())
 	fmt.Fprintf(out, "  %-*s %s\n", keysResultPadding, "Key:", output.BoldStyle.Render(generatedKey.PlainTextKey))
 }
