@@ -113,12 +113,14 @@ func (client *Client) IsLiveMode() bool {
 	return strings.HasPrefix(client.apiKey, KeyPrefixLive)
 }
 
+// Mode is the mode to ask the API for. Only a test key means TEST: the session
+// token of the browser login has no prefix and works on the live account.
 func (client *Client) Mode() string {
-	if client.IsLiveMode() {
-		return "LIVE"
+	if strings.HasPrefix(client.apiKey, KeyPrefixTest) {
+		return "TEST"
 	}
 
-	return "TEST"
+	return "LIVE"
 }
 
 func (client *Client) BaseURL() string {
