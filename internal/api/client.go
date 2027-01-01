@@ -163,7 +163,7 @@ func (client *Client) DoWithHeaders(method string, path string, body any, result
 		}
 
 		shouldRetry, retryAfter := classifyForRetry(executeError)
-		if !shouldRetry {
+		if !shouldRetry || !safeToRetry(method, path, executeError) {
 			return executeError
 		}
 
@@ -305,6 +305,47 @@ func classifyForRetry(err error) (bool, time.Duration) {
 	}
 
 	return true, 0
+}
+
+// replayedPaths are the POST routes where the API answers a repeated
+// Idempotency-Key with the first result instead of acting again.
+var replayedPaths = map[string]struct{}{
+	"/v1/messages":            {},
+	"/v1/messages/batch":      {},
+	"/v1/campaigns":           {},
+	"/v1/appointments":        {},
+	"/v1/automations":         {},
+	"/v1/payment-connections": {},
+}
+
+// safeToRetry says whether repeating a transient failure cannot duplicate the
+// action, and whether waiting for it is reasonable.
+func safeToRetry(method, path string, err error) bool {
+	var apiError *APIError
+	isAPIError := errors.As(err, &apiError)
+	if isAPIError {
+		// A wait this long is a daily or hourly limit: report it instead of
+		// blocking the terminal. Marketing frequency only clears in hours.
+		if apiError.RetryAfter >= maxRetryAfter || apiError.BusinessCode() == "MARKETING_FREQUENCY_EXCEEDED" {
+			return false
+		}
+		// Refused before doing anything.
+		if apiError.StatusCode == http.StatusTooManyRequests ||
+			(apiError.StatusCode == http.StatusServiceUnavailable && apiError.Code != "TIMEOUT") {
+			return true
+		}
+	}
+
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodPut, http.MethodDelete:
+		return true
+	case http.MethodPost:
+		route, _, _ := strings.Cut(strings.TrimPrefix(path, "/api"), "?")
+		_, replayed := replayedPaths[route]
+		return replayed
+	default:
+		return false
+	}
 }
 
 func parseRetryAfter(headerValue string) time.Duration {

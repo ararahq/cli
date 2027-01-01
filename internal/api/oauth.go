@@ -125,6 +125,13 @@ func (client *Client) PollDeviceToken(options PollOptions) (*TokenResponse, erro
 			return &tokenResponse, nil
 		}
 
+		// The person may still be approving: a network or server hiccup is not
+		// the end of the login. The deadline above bounds the loop.
+		var apiError *APIError
+		if !errors.As(pollError, &apiError) || apiError.StatusCode >= serverErrorThreshold {
+			continue
+		}
+
 		oauthErrorCode := extractOAuthErrorCode(pollError)
 		switch oauthErrorCode {
 		case oauthErrorAuthorizationPending:
