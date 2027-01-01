@@ -36,12 +36,12 @@ var apiCmd = &cobra.Command{
 		"in a dedicated subcommand yet.\n\n" +
 		"The path is relative to the API base URL of the active profile.\n\n" +
 		"Examples:\n" +
-		"  arara api /v1/wallet/balance\n" +
-		"  arara api /v1/messages/msg_xyz\n" +
-		"  arara api -X POST /v1/segments --body '{\"name\":\"VIPs\"}'\n" +
-		"  arara api -X DELETE /v1/contacts/contact_123\n" +
-		"  arara api /v1/templates --jq '.[] | select(.status==\"APPROVED\") | .name'\n" +
-		"  echo '{\"name\":\"Promo\"}' | arara api -X POST /v1/segments --input -",
+		"  arara api /dashboard/wallet/balance\n" +
+		"  arara api /v1/messages/ara_msg_xyz\n" +
+		"  arara api -X POST /v1/opt-outs --body '{\"phone\":\"+5511999999999\"}'\n" +
+		"  arara api -X DELETE /v1/opt-outs/+5511999999999\n" +
+		"  arara api /v1/templates --jq '.data[] | select(.status==\"APPROVED\") | .name'\n" +
+		"  echo '[{\"name\":\"Ana\",\"phone\":\"+5511999999999\"}]' | arara api -X POST /v1/contacts/batch --input -",
 	Args: cobra.ExactArgs(1),
 	RunE: runAPI,
 }

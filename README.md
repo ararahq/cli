@@ -74,12 +74,12 @@ arara doctor
 | `arara login` | Authenticate with your Arara account |
 | `arara logout` | Clear stored credentials |
 | `arara whoami` | Show current authenticated user |
-| `arara send` | Send a WhatsApp message (template or freeform) |
+| `arara send` | Send a message: WhatsApp (template or freeform), or `--channel sms\|email` |
 | `arara templates` | List and manage WhatsApp templates |
 | `arara campaigns` | Create and manage bulk messaging campaigns |
 | `arara contacts` | Manage your contact list |
 | `arara numbers` | Manage phone numbers |
-| `arara keys` | Manage API keys (list, create, revoke) |
+| `arara keys` | Manage API keys (list, create, revoke). Needs the browser login, not an API key |
 | `arara logs` | View message history and logs |
 | `arara status` | Live dashboard with auto-refresh (aliases: `dash`, `dashboard`) |
 | `arara config` | Configure CLI settings (list, set, get) |
@@ -318,7 +318,7 @@ arara settings set mcp.allowWriteTools true
 
 | Tool | Description |
 |---|---|
-| `arara_send_message` | Send a WhatsApp message (supports `dryRun: true` to preview cost) |
+| `arara_send_message` | Send a WhatsApp, SMS or e-mail message (supports `dryRun: true` to preview cost) |
 | `arara_create_campaign` | Launch a bulk campaign with idempotency key |
 | `arara_import_contacts` | Bulk-import contacts, returns import ID |
 
@@ -339,36 +339,9 @@ Tool calls reuse the same retry + jitter + idempotency-key logic as the CLI. Age
 
 See [`docs/rfc/0001-mcp-server.md`](docs/rfc/0001-mcp-server.md) for the design rationale.
 
-### Experimental: OAuth Device Flow
+### Browser login
 
-> **Hidden by default.** The flag is only registered when `ARARA_OAUTH_ENABLED=1` is set, since the backend endpoints aren't deployed in production yet.
-
-```bash
-export ARARA_OAUTH_ENABLED=1
-arara login --experimental-oauth
-# → opens https://ararahq.com/cli/auth?code=BXTZ-9KQM
-# → enter the user code, approve, CLI receives an access token
-```
-
-This is **experimental** and depends on backend endpoints that may not be deployed yet (`/oauth/device/code`, `/oauth/device/token`, `/oauth/token/refresh`). If you see a "not yet supported" error, fall back to `arara login` with an API key — it'll still work.
-
-Once the backend ships these endpoints, you can also manage active sessions:
-
-```bash
-arara sessions list
-arara sessions revoke <session-id>
-```
-
-Override the OAuth client ID via `ARARA_OAUTH_CLIENT_ID` if your tenant requires a custom one.
-
-### Man Pages
-
-Pre-generated man pages ship with each release (Homebrew installs them automatically). To generate them locally:
-
-```bash
-make manpages           # writes to dist/man/
-man arara-doctor
-```
+`arara login` opens the device flow: it prints a URL and a code, you approve it signed in on the dashboard, and the CLI stores the session. The session token is short-lived; run `arara login` again when it expires. Use `arara login --key <api-key>` in CI and scripts.
 
 ## Development
 
