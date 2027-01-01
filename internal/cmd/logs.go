@@ -35,7 +35,7 @@ var logsCmd = &cobra.Command{
 
 func init() {
 	logsCmd.Flags().IntVar(&logsLimitFlag, "limit", defaultLogsLimit, "number of recent messages to display")
-	logsCmd.Flags().StringVar(&logsModeFlag, "mode", "", "filter by mode (e.g., sandbox, production)")
+	logsCmd.Flags().StringVar(&logsModeFlag, "mode", "", "filter by mode: live (default) or test")
 
 	rootCmd.AddCommand(logsCmd)
 }
@@ -98,7 +98,7 @@ func printMessagesTable(response map[string]any) {
 // Returns found=false when there are no messages so the caller can decide
 // whether to render an empty-state message instead of an empty table.
 func messagesTableData(response map[string]any) ([]string, [][]string, bool) {
-	dataSlice, dataExists := response["data"]
+	dataSlice, dataExists := response["messages"]
 	if !dataExists {
 		return nil, nil, false
 	}
