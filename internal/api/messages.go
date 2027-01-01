@@ -23,6 +23,12 @@ type SendMessageRequest struct {
 	TemplateVariables []string `json:"variables,omitempty"`
 	Body              string   `json:"body,omitempty"`
 	ScheduledAt       string   `json:"scheduled_at,omitempty"`
+	Channel           string   `json:"channel,omitempty"` // whatsapp (default), sms or email
+	Subject           string   `json:"subject,omitempty"`
+	HTML              string   `json:"html,omitempty"`
+	ReplyToEmail      string   `json:"replyToEmail,omitempty"`
+	MediaURL          string   `json:"media_url,omitempty"`
+	Sender            string   `json:"sender,omitempty"`
 }
 
 type DryRunPreview struct {
@@ -83,7 +89,7 @@ func (response *MessageResponse) UnmarshalJSON(data []byte) error {
 }
 
 func (client *Client) SendMessage(request SendMessageRequest) (*MessageResponse, error) {
-	request.Receiver = normalizeReceiver(request.Receiver)
+	request.Receiver = NormalizeReceiverFor(request.Channel, request.Receiver)
 
 	var response MessageResponse
 	if postError := client.Post(messagesBasePath, request, &response); postError != nil {
@@ -107,6 +113,19 @@ func (client *Client) GetMessageStatus(messageID string) (*MessageResponse, erro
 	}
 
 	return &response, nil
+}
+
+// NormalizeReceiverFor formats the receiver the way the channel expects: an
+// e-mail address stays as typed, SMS takes the plain number.
+func NormalizeReceiverFor(channel, receiver string) string {
+	switch strings.ToLower(strings.TrimSpace(channel)) {
+	case "email":
+		return receiver
+	case "sms":
+		return ensurePhonePrefix(strings.TrimPrefix(receiver, whatsappChannelPrefix))
+	default:
+		return normalizeReceiver(receiver)
+	}
 }
 
 func NormalizeReceiver(receiver string) string {

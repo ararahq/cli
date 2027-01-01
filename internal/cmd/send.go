@@ -54,20 +54,27 @@ var (
 	sendDryRunFlag       bool
 	sendWatchFlag        bool
 	sendWatchTimeoutFlag time.Duration
+	sendChannelFlag      string
+	sendSubjectFlag      string
+	sendHTMLFlag         string
+	sendReplyToEmailFlag string
+	sendMediaURLFlag     string
+	sendSenderFlag       string
 )
 
 var sendCmd = &cobra.Command{
 	Use:   "send",
-	Short: "Send a WhatsApp message",
-	Long: "Send a WhatsApp message to a recipient using a template or freeform body text.\n" +
-		"Phone numbers are automatically formatted with the whatsapp: channel prefix.\n\n" +
+	Short: "Send a WhatsApp, SMS or e-mail message",
+	Long: "Send a message to a recipient using a template or freeform body text.\n" +
+		"The default channel is WhatsApp; use --channel sms or --channel email for the others,\n" +
+		"which take text only (e-mail also takes --subject, --html and --reply-to-email).\n\n" +
 		"Use --dry-run to preview the payload + estimated cost without sending.\n" +
 		"Use --watch to block until the message reaches a terminal status (delivered, read, failed).",
 	RunE: runSend,
 }
 
 func init() {
-	sendCmd.Flags().StringVar(&sendToFlag, "to", "", "recipient phone number (e.g., +5511999999999)")
+	sendCmd.Flags().StringVar(&sendToFlag, "to", "", "recipient phone number, or e-mail address with --channel email")
 	sendCmd.Flags().StringVar(&sendTemplateFlag, "template", "", "template name to use for the message")
 	sendCmd.Flags().StringVar(&sendBodyFlag, "body", "", "freeform message body (mutually exclusive with --template)")
 	sendCmd.Flags().StringVar(&sendVarsFlag, "vars", "", "comma-separated template variables (e.g., \"John,Doe,100\")")
@@ -75,6 +82,13 @@ func init() {
 	sendCmd.Flags().BoolVar(&sendDryRunFlag, "dry-run", false, "preview payload + estimated cost without sending")
 	sendCmd.Flags().BoolVar(&sendWatchFlag, "watch", false, "wait for terminal status (delivered/failed/...) and exit on it")
 	sendCmd.Flags().DurationVar(&sendWatchTimeoutFlag, "watch-timeout", defaultWatchTimeout, "max duration to --watch a message")
+
+	sendCmd.Flags().StringVar(&sendChannelFlag, "channel", "", "whatsapp (default), sms or email")
+	sendCmd.Flags().StringVar(&sendSubjectFlag, "subject", "", "e-mail subject")
+	sendCmd.Flags().StringVar(&sendHTMLFlag, "html", "", "e-mail HTML body")
+	sendCmd.Flags().StringVar(&sendReplyToEmailFlag, "reply-to-email", "", "e-mail reply-to address")
+	sendCmd.Flags().StringVar(&sendMediaURLFlag, "media-url", "", "media to send on WhatsApp, with --body as the caption")
+	sendCmd.Flags().StringVar(&sendSenderFlag, "sender", "", "number of the account to send from (E.164)")
 
 	rootCmd.AddCommand(sendCmd)
 }
@@ -101,7 +115,7 @@ func runSend(command *cobra.Command, arguments []string) error {
 	client.SetVerbose(IsVerbose())
 
 	request := buildSendMessageRequest()
-	request.Receiver = api.NormalizeReceiver(request.Receiver)
+	request.Receiver = api.NormalizeReceiverFor(request.Channel, request.Receiver)
 
 	if sendDryRunFlag {
 		return runSendDryRun(client, request)
@@ -305,7 +319,7 @@ func isFailureMessageStatus(status string) bool {
 }
 
 func noSendFlagsProvided() bool {
-	return sendToFlag == "" && sendTemplateFlag == "" && sendBodyFlag == ""
+	return sendToFlag == "" && sendTemplateFlag == "" && sendBodyFlag == "" && sendHTMLFlag == ""
 }
 
 func runSendWizard() error {
@@ -334,12 +348,22 @@ func validateSendFlags() error {
 		return fmt.Errorf("--to is required — specify the recipient phone number")
 	}
 
-	if sendTemplateFlag == "" && sendBodyFlag == "" {
+	switch strings.ToLower(sendChannelFlag) {
+	case "", "whatsapp", "sms", "email":
+	default:
+		return fmt.Errorf("invalid --channel %q — use whatsapp, sms or email", sendChannelFlag)
+	}
+
+	if sendTemplateFlag == "" && sendBodyFlag == "" && sendHTMLFlag == "" {
 		return fmt.Errorf("either --template or --body is required")
 	}
 
-	if sendTemplateFlag != "" && sendBodyFlag != "" {
+	if sendTemplateFlag != "" && (sendBodyFlag != "" || sendHTMLFlag != "") {
 		return errors.New("--template and --body are mutually exclusive — use one or the other")
+	}
+
+	if sendMediaURLFlag != "" && sendBodyFlag == "" {
+		return errors.New("--media-url needs --body as the caption")
 	}
 
 	if sendDryRunFlag && sendWatchFlag {
@@ -355,6 +379,12 @@ func buildSendMessageRequest() api.SendMessageRequest {
 		TemplateName: sendTemplateFlag,
 		Body:         sendBodyFlag,
 		ScheduledAt:  sendScheduledAtFlag,
+		Channel:      strings.ToLower(sendChannelFlag),
+		Subject:      sendSubjectFlag,
+		HTML:         sendHTMLFlag,
+		ReplyToEmail: sendReplyToEmailFlag,
+		MediaURL:     sendMediaURLFlag,
+		Sender:       sendSenderFlag,
 	}
 
 	if sendVarsFlag != "" {
@@ -423,6 +453,18 @@ func printDryRunPreview(preview api.DryRunPreview) {
 	}
 	if preview.Payload.Body != "" {
 		fmt.Fprintf(os.Stdout, "  body:         %s\n", preview.Payload.Body)
+	}
+	for _, field := range []struct{ label, value string }{
+		{"channel:", preview.Payload.Channel},
+		{"sender:", preview.Payload.Sender},
+		{"subject:", preview.Payload.Subject},
+		{"html:", preview.Payload.HTML},
+		{"reply to:", preview.Payload.ReplyToEmail},
+		{"media:", preview.Payload.MediaURL},
+	} {
+		if field.value != "" {
+			fmt.Fprintf(os.Stdout, "  %-13s %s\n", field.label, field.value)
+		}
 	}
 	if preview.Payload.ScheduledAt != "" {
 		fmt.Fprintf(os.Stdout, "  scheduled at: %s\n", preview.Payload.ScheduledAt)

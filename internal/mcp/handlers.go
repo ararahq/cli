@@ -144,15 +144,23 @@ func (server *Server) handleSendMessage(_ context.Context, request mcpsdk.CallTo
 	dryRun := optionalBool(request, argDryRun, false)
 	idempotencyKey := optionalString(request, argIdempotencyKey, "")
 
-	if templateName == "" && body == "" {
+	html := optionalString(request, argHTML, "")
+
+	if templateName == "" && body == "" && html == "" {
 		return validationErrorResult("either templateName or body is required")
 	}
-	if templateName != "" && body != "" {
+	if templateName != "" && (body != "" || html != "") {
 		return validationErrorResult("templateName and body are mutually exclusive")
 	}
 
 	sendRequest := api.SendMessageRequest{
-		Receiver:          api.NormalizeReceiver(to),
+		Receiver:          api.NormalizeReceiverFor(optionalString(request, argChannel, ""), to),
+		Channel:           optionalString(request, argChannel, ""),
+		Subject:           optionalString(request, argSubject, ""),
+		HTML:              html,
+		ReplyToEmail:      optionalString(request, argReplyToEmail, ""),
+		MediaURL:          optionalString(request, argMediaURL, ""),
+		Sender:            optionalString(request, argSender, ""),
 		TemplateName:      templateName,
 		TemplateVariables: variables,
 		Body:              body,
@@ -247,7 +255,6 @@ func (server *Server) dryRunSendMessage(sendRequest api.SendMessageRequest) (*mc
 }
 
 func (server *Server) sendMessageWithIdempotencyKey(sendRequest api.SendMessageRequest, idempotencyKey string) (*api.MessageResponse, error) {
-	sendRequest.Receiver = api.NormalizeReceiver(sendRequest.Receiver)
 	var response api.MessageResponse
 	if postErr := server.apiClient.DoWithHeaders(
 		"POST",
