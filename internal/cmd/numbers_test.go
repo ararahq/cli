@@ -50,7 +50,7 @@ func TestNumbersTableData_EmptyList(t *testing.T) {
 }
 
 func TestRunNumbersImpl_GoldenPathRendersJSON(t *testing.T) {
-	body := `[{"id":"pn_1","phoneNumber":"+5511999990000","name":"Sales"}]`
+	body := `{"numbers":[{"id":"pn_1","phoneNumber":"+5511999990000","name":"Sales"}]}`
 	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
 	buffer := &bytes.Buffer{}
 
@@ -63,7 +63,7 @@ func TestRunNumbersImpl_GoldenPathRendersJSON(t *testing.T) {
 }
 
 func TestRunNumbersImpl_EmptyShowsHint(t *testing.T) {
-	_, client := fakeAPIServerJSON(t, http.StatusOK, `[]`)
+	_, client := fakeAPIServerJSON(t, http.StatusOK, `{"numbers":[]}`)
 	buffer := &bytes.Buffer{}
 
 	if err := runNumbersImpl(client, output.FormatText, buffer); err != nil {
@@ -85,7 +85,7 @@ func TestRunNumbersImpl_ServerErrorIsSurfaced(t *testing.T) {
 var _ = api.NormalizeReceiver
 
 func TestRunNumbers_WrapperUsesInjectedClient(t *testing.T) {
-	body := `[{"id":"pn_1","phoneNumber":"+5511999990000","name":"Sales"}]`
+	body := `{"numbers":[{"id":"pn_1","phoneNumber":"+5511999990000","name":"Sales"}]}`
 	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
 	withFakeAPIClient(t, client)
 

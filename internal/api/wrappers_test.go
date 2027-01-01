@@ -71,7 +71,7 @@ func TestWrappers_HappyPaths(t *testing.T) {
 		{http.MethodPost, "/v1/api-keys", http.StatusCreated, `{"plainTextKey":"ara_test_xxxxxxxxxx"}`},
 		{http.MethodDelete, "/v1/api-keys/k1", http.StatusNoContent, ""},
 
-		{http.MethodGet, "/organizations/me/numbers", http.StatusOK, `[{"id":"n1","phoneNumber":"+5511"}]`},
+		{http.MethodGet, "/v1/organizations/me/numbers", http.StatusOK, `{"numbers":[{"id":"n1","phoneNumber":"+5511"}]}`},
 
 		{http.MethodPost, "/v1/campaigns", http.StatusCreated, `{"id":"camp1","status":"queued","totalMessages":1}`},
 		{http.MethodGet, "/v1/campaigns", http.StatusOK, `{"content":[{"id":"camp1","status":"queued","totalMessages":1}],"totalPages":1,"totalElements":1}`},

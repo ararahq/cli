@@ -495,8 +495,8 @@ func TestAllReadHandlers_HappyPath(t *testing.T) {
 			_, _ = w.Write([]byte(`{"total":42}`))
 		case strings.HasPrefix(r.URL.Path, "/v1/contacts/"):
 			_, _ = w.Write([]byte(`{"id":"c1","phone":"+5511"}`))
-		case strings.HasPrefix(r.URL.Path, "/organizations/me/numbers"):
-			_, _ = w.Write([]byte(`[{"id":"n1","phoneNumber":"+5511"}]`))
+		case strings.HasPrefix(r.URL.Path, "/v1/organizations/me/numbers"):
+			_, _ = w.Write([]byte(`{"numbers":[{"id":"n1","phoneNumber":"+5511"}]}`))
 		case strings.HasPrefix(r.URL.Path, "/dashboard/metrics"):
 			_, _ = w.Write([]byte(`{"sent":10}`))
 		case strings.HasPrefix(r.URL.Path, "/dashboard/wallet/balance"):
