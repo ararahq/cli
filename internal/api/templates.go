@@ -6,6 +6,8 @@ import (
 
 const (
 	templatesBasePath = "/v1/templates"
+	// listPageSize is the largest page the API serves for templates.
+	listPageSize = 200
 )
 
 type Template struct {
@@ -13,11 +15,16 @@ type Template struct {
 	Name           string `json:"name"`
 	Category       string `json:"category"`
 	Language       string `json:"language"`
-	Body           string `json:"body"`
-	Header         string `json:"header,omitempty"`
-	Footer         string `json:"footer,omitempty"`
+	Body           string `json:"bodyPreview"`
 	ProviderStatus string `json:"providerStatus,omitempty"`
 	CreatedAt      string `json:"createdAt,omitempty"`
+}
+
+type templatesPage struct {
+	Data       []Template `json:"data"`
+	Pagination struct {
+		TotalPages int `json:"totalPages"`
+	} `json:"pagination"`
 }
 
 type TemplateStatusResponse struct {
@@ -26,13 +33,21 @@ type TemplateStatusResponse struct {
 	Category        string `json:"category"`
 }
 
+// ListTemplates returns every template of the account, following the pages.
 func (client *Client) ListTemplates() ([]Template, error) {
 	var templates []Template
-	if getError := client.Get(templatesBasePath, &templates); getError != nil {
-		return nil, fmt.Errorf("failed to list templates: %w", getError)
-	}
+	for page := 0; ; page++ {
+		var response templatesPage
+		path := fmt.Sprintf("%s?page=%d&size=%d", templatesBasePath, page, listPageSize)
+		if getError := client.Get(path, &response); getError != nil {
+			return nil, fmt.Errorf("failed to list templates: %w", getError)
+		}
 
-	return templates, nil
+		templates = append(templates, response.Data...)
+		if page+1 >= response.Pagination.TotalPages {
+			return templates, nil
+		}
+	}
 }
 
 func (client *Client) GetTemplateStatus(templateID string) (*TemplateStatusResponse, error) {

@@ -66,7 +66,7 @@ func TestDoctor_Run_HappyPath(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 		case "/v1/templates":
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`[]`))
+			_, _ = w.Write([]byte(`{"data":[]}`))
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

@@ -55,7 +55,7 @@ func pathMatches(path, query, want string) bool {
 
 func TestWrappers_HappyPaths(t *testing.T) {
 	routes := []stubRoute{
-		{http.MethodGet, "/v1/templates", http.StatusOK, `[{"id":"t1","name":"hello","language":"pt_BR","body":"oi"}]`},
+		{http.MethodGet, "/v1/templates", http.StatusOK, `{"data":[{"id":"t1","name":"hello","language":"pt_BR","bodyPreview":"oi"}]}`},
 		{http.MethodGet, "/v1/templates/t1/status", http.StatusOK, `{"status":"APPROVED","category":"MARKETING"}`},
 		{http.MethodDelete, "/v1/templates/t1", http.StatusNoContent, ""},
 

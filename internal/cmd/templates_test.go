@@ -102,10 +102,10 @@ func TestConfirmDeletion_AcceptsYesVariants(t *testing.T) {
 }
 
 func TestRunTemplatesListImpl_GoldenPathRendersTable(t *testing.T) {
-	body := `[
+	body := `{"data":[
 		{"name":"welcome","category":"MARKETING","providerStatus":"APPROVED","language":"pt_BR"},
 		{"name":"otp","category":"AUTHENTICATION","providerStatus":"PENDING","language":"en"}
-	]`
+	]}`
 	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
 	buffer := &bytes.Buffer{}
 
@@ -122,7 +122,7 @@ func TestRunTemplatesListImpl_GoldenPathRendersTable(t *testing.T) {
 }
 
 func TestRunTemplatesListImpl_EmptyListShowsHint(t *testing.T) {
-	_, client := fakeAPIServerJSON(t, http.StatusOK, `[]`)
+	_, client := fakeAPIServerJSON(t, http.StatusOK, `{"data":[]}`)
 	buffer := &bytes.Buffer{}
 
 	if err := runTemplatesListImpl(client, output.FormatText, buffer); err != nil {
@@ -134,7 +134,7 @@ func TestRunTemplatesListImpl_EmptyListShowsHint(t *testing.T) {
 }
 
 func TestRunTemplatesListImpl_JSONOutput(t *testing.T) {
-	body := `[{"name":"x","category":"UTILITY","providerStatus":"APPROVED","language":"en"}]`
+	body := `{"data":[{"name":"x","category":"UTILITY","providerStatus":"APPROVED","language":"en"}]}`
 	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
 	buffer := &bytes.Buffer{}
 
@@ -172,7 +172,7 @@ func TestRunTemplatesStatusImpl_RendersStatus(t *testing.T) {
 }
 
 func TestRunTemplatesList_WrapperUsesInjectedClient(t *testing.T) {
-	body := `[{"name":"x","category":"UTILITY","providerStatus":"APPROVED","language":"en"}]`
+	body := `{"data":[{"name":"x","category":"UTILITY","providerStatus":"APPROVED","language":"en"}]}`
 	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
 	withFakeAPIClient(t, client)
 
