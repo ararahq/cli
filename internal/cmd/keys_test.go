@@ -75,7 +75,7 @@ func TestRunKeysListImpl_GoldenPath(t *testing.T) {
 		{"prefix":"ara_live_","lastFour":"abcd","mode":"LIVE","createdAt":"2026-01-01","lastUsedAt":"2026-04-01"},
 		{"prefix":"ara_test_","lastFour":"efgh","mode":"TEST","createdAt":"2026-02-01","lastUsedAt":""}
 	]`
-	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
+	client := signedInClient(t, http.StatusOK, body)
 	buffer := &bytes.Buffer{}
 
 	if err := runKeysListImpl(client, output.FormatText, buffer); err != nil {
@@ -89,7 +89,7 @@ func TestRunKeysListImpl_GoldenPath(t *testing.T) {
 }
 
 func TestRunKeysListImpl_EmptyShowsHint(t *testing.T) {
-	_, client := fakeAPIServerJSON(t, http.StatusOK, `[]`)
+	client := signedInClient(t, http.StatusOK, `[]`)
 	buffer := &bytes.Buffer{}
 
 	if err := runKeysListImpl(client, output.FormatText, buffer); err != nil {
@@ -102,7 +102,7 @@ func TestRunKeysListImpl_EmptyShowsHint(t *testing.T) {
 
 func TestRunKeysCreateImpl_GoldenPathRendersKey(t *testing.T) {
 	body := `{"plainTextKey":"ara_live_brandnewfreshkeyxyz","prefix":"ara_live_","lastFour":"e xyz"}`
-	_, client := fakeAPIServerJSON(t, http.StatusCreated, body)
+	client := signedInClient(t, http.StatusCreated, body)
 	buffer := &bytes.Buffer{}
 
 	if err := runKeysCreateImpl(client, output.FormatText, buffer, "test-key"); err != nil {
@@ -115,7 +115,7 @@ func TestRunKeysCreateImpl_GoldenPathRendersKey(t *testing.T) {
 
 func TestRunKeysCreateImpl_JSONOutput(t *testing.T) {
 	body := `{"plainTextKey":"ara_test_x","prefix":"ara_test_","lastFour":"x"}`
-	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
+	client := signedInClient(t, http.StatusOK, body)
 	buffer := &bytes.Buffer{}
 
 	if err := runKeysCreateImpl(client, output.FormatJSON, buffer, "test-key"); err != nil {
@@ -128,7 +128,7 @@ func TestRunKeysCreateImpl_JSONOutput(t *testing.T) {
 
 func TestRunKeysList_WrapperUsesInjectedClient(t *testing.T) {
 	body := `[{"prefix":"ara_live_","lastFour":"abcd","mode":"LIVE","createdAt":"2026-01-01"}]`
-	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
+	client := signedInClient(t, http.StatusOK, body)
 	withFakeAPIClient(t, client)
 
 	if err := runKeysList(nil, nil); err != nil {
@@ -148,4 +148,12 @@ func TestRunKeysCreate_RejectsUnknownMode(t *testing.T) {
 	if !strings.Contains(err.Error(), "STAGING") {
 		t.Errorf("error should mention rejected value, got: %v", err)
 	}
+}
+
+// signedInClient answers like fakeAPIServerJSON, with a browser session: the
+// API manages keys only for a signed-in person.
+func signedInClient(t *testing.T, status int, body string) *api.Client {
+	t.Helper()
+	server, _ := fakeAPIServerJSON(t, status, body)
+	return api.NewClient(server.URL, "session-token")
 }

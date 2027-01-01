@@ -134,19 +134,19 @@ func TestWrappers_HappyPaths(t *testing.T) {
 		t.Errorf("GetContactStats: %v", err)
 	}
 
-	if _, err := client.ListAPIKeys(); err != nil {
+	if _, err := signedIn(client).ListAPIKeys(); err != nil {
 		t.Errorf("ListAPIKeys: %v", err)
 	}
-	if _, err := client.CreateAPIKey("ci-test"); err != nil {
+	if _, err := signedIn(client).CreateAPIKey("ci-test"); err != nil {
 		t.Errorf("CreateAPIKey: %v", err)
 	}
-	if _, err := client.CreateAPIKey(""); err == nil {
+	if _, err := signedIn(client).CreateAPIKey(""); err == nil {
 		t.Error("CreateAPIKey must reject empty name")
 	}
-	if err := client.RevokeAPIKey("k1"); err != nil {
+	if err := signedIn(client).RevokeAPIKey("k1"); err != nil {
 		t.Errorf("RevokeAPIKey: %v", err)
 	}
-	if err := client.RevokeAPIKey(""); err == nil {
+	if err := signedIn(client).RevokeAPIKey(""); err == nil {
 		t.Error("RevokeAPIKey must reject empty id")
 	}
 
@@ -241,9 +241,9 @@ func TestWrappers_ServerErrorBubblesUp(t *testing.T) {
 			return err
 		}},
 		{"GetContactStats", func() error { _, err := client.GetContactStats(); return err }},
-		{"ListAPIKeys", func() error { _, err := client.ListAPIKeys(); return err }},
-		{"CreateAPIKey", func() error { _, err := client.CreateAPIKey("n"); return err }},
-		{"RevokeAPIKey", func() error { return client.RevokeAPIKey("k1") }},
+		{"ListAPIKeys", func() error { _, err := signedIn(client).ListAPIKeys(); return err }},
+		{"CreateAPIKey", func() error { _, err := signedIn(client).CreateAPIKey("n"); return err }},
+		{"RevokeAPIKey", func() error { return signedIn(client).RevokeAPIKey("k1") }},
 		{"ListNumbers", func() error { _, err := client.ListNumbers(); return err }},
 		{"CreateCampaign", func() error {
 			_, err := client.CreateCampaign(CreateCampaignRequest{
@@ -292,4 +292,11 @@ func TestImportContacts_SerializesPayload(t *testing.T) {
 	if err != nil || got.ImportID != "imp_zz" {
 		t.Errorf("ImportContacts: err=%v got=%+v", err, got)
 	}
+}
+
+// signedIn is the same client with a browser session, which key management needs.
+func signedIn(client *Client) *Client {
+	session := *client
+	session.apiKey = "session-token"
+	return &session
 }
