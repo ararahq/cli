@@ -147,7 +147,7 @@ func TestClient_Post_RetryReusesIdempotencyKey(t *testing.T) {
 	var result struct {
 		ID string `json:"id"`
 	}
-	if err := client.Post("/v1/things", map[string]string{"a": "b"}, &result); err != nil {
+	if err := client.Post("/v1/messages", map[string]string{"a": "b"}, &result); err != nil {
 		t.Fatalf("Post returned error: %v", err)
 	}
 

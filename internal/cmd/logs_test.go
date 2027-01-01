@@ -74,14 +74,14 @@ func TestMessagesTableData_FoundFalseWhenDataMissing(t *testing.T) {
 }
 
 func TestMessagesTableData_FoundFalseWhenDataEmpty(t *testing.T) {
-	_, _, found := messagesTableData(map[string]any{"data": []any{}})
+	_, _, found := messagesTableData(map[string]any{"messages": []any{}})
 	if found {
 		t.Error("expected found=false for empty data")
 	}
 }
 
 func TestMessagesTableData_FoundFalseWhenDataWrongType(t *testing.T) {
-	_, _, found := messagesTableData(map[string]any{"data": "not-a-slice"})
+	_, _, found := messagesTableData(map[string]any{"messages": "not-a-slice"})
 	if found {
 		t.Error("expected found=false when data is not a slice")
 	}
@@ -89,7 +89,7 @@ func TestMessagesTableData_FoundFalseWhenDataWrongType(t *testing.T) {
 
 func TestMessagesTableData_BuildsHeadersAndRows(t *testing.T) {
 	response := map[string]any{
-		"data": []any{
+		"messages": []any{
 			map[string]any{
 				"id":           "msg_1",
 				"receiver":     "+5511999999999",
@@ -123,7 +123,7 @@ func TestMessagesTableData_BuildsHeadersAndRows(t *testing.T) {
 
 func TestMessagesTableData_SkipsNonMapEntries(t *testing.T) {
 	response := map[string]any{
-		"data": []any{
+		"messages": []any{
 			"not-a-map",
 			map[string]any{"id": "msg_1", "receiver": "+551199", "status": "sent", "createdAt": "x"},
 		},
@@ -151,7 +151,7 @@ func TestResolveLogsMode_ExplicitFlagWins(t *testing.T) {
 
 func TestRunLogsFetchImpl_GoldenPath(t *testing.T) {
 	body := `{
-		"data":[
+		"messages":[
 			{"id":"msg_1","receiver":"+5511999999999","templateName":"hello","status":"delivered","createdAt":"2026-05-10"},
 			{"id":"msg_2","receiver":"+5511888888888","status":"queued","createdAt":"2026-05-10"}
 		],
@@ -169,7 +169,7 @@ func TestRunLogsFetchImpl_GoldenPath(t *testing.T) {
 }
 
 func TestRunLogsFetchImpl_EmptyShowsHint(t *testing.T) {
-	_, client := fakeAPIServerJSON(t, http.StatusOK, `{"data":[],"pagination":{}}`)
+	_, client := fakeAPIServerJSON(t, http.StatusOK, `{"messages":[],"pagination":{}}`)
 	buffer := &bytes.Buffer{}
 
 	if err := runLogsFetchImpl(client, output.FormatText, buffer, "test", 20); err != nil {
@@ -188,7 +188,7 @@ func TestRunLogsFetchImpl_ServerErrorReturnsError(t *testing.T) {
 }
 
 func TestRunLogs_FetchPathUsesInjectedClient(t *testing.T) {
-	body := `{"data":[{"id":"m","receiver":"+1","status":"sent","createdAt":"2026-01-01"}],"pagination":{}}`
+	body := `{"messages":[{"id":"m","receiver":"+1","status":"sent","createdAt":"2026-01-01"}],"pagination":{}}`
 	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
 	withFakeAPIClient(t, client)
 
@@ -198,5 +198,5 @@ func TestRunLogs_FetchPathUsesInjectedClient(t *testing.T) {
 }
 
 func TestPrintMessagesTable_EmptyDoesNotPanic(t *testing.T) {
-	printMessagesTable(map[string]any{"data": []any{}})
+	printMessagesTable(map[string]any{"messages": []any{}})
 }

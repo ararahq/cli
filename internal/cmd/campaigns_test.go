@@ -145,7 +145,7 @@ func TestParseCampaignContacts_EmptyArrayRejected(t *testing.T) {
 }
 
 func TestCampaignsTableData_RowsAndHeaders(t *testing.T) {
-	// SentCount=98 + TotalMessages=100 → FailedCount()=2 (matches the
+	// Failure counts come from the API (matches the
 	// "FAILED" column the table renders).
 	campaigns := []api.CampaignResponse{
 		{Name: "promo-q1", Status: "COMPLETED", TotalMessages: 100, SentCount: 98, TotalCost: 12.34},
@@ -193,16 +193,13 @@ func TestPrintCampaignEstimate_RendersAllFields(t *testing.T) {
 }
 
 func TestPrintCampaignStatus_ShowsProgressAndFailures(t *testing.T) {
-	// SentCount=50 of 200 → 25% progress, FailedCount()=200-50=150.
-	// Test asserts the output mentions the progress and a non-zero
-	// failure count; exact "150 failed" string isn't asserted because
-	// FailedCount semantics are inferred (see CampaignResponse.FailedCount).
 	campaign := &api.CampaignResponse{
 		ID:            "camp_1",
 		Name:          "promo",
 		Status:        "PROCESSING",
 		TotalMessages: 200,
 		SentCount:     50,
+		Failed:        150,
 		TotalCost:     9.99,
 	}
 	buffer := &bytes.Buffer{}

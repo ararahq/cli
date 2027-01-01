@@ -1,6 +1,6 @@
 module github.com/ararahq/cli
 
-go 1.26.10
+go 1.26.12
 
 require (
 	github.com/charmbracelet/bubbles v1.0.0

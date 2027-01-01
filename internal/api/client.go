@@ -113,12 +113,14 @@ func (client *Client) IsLiveMode() bool {
 	return strings.HasPrefix(client.apiKey, KeyPrefixLive)
 }
 
+// Mode is the mode to ask the API for. Only a test key means TEST: the session
+// token of the browser login has no prefix and works on the live account.
 func (client *Client) Mode() string {
-	if client.IsLiveMode() {
-		return "LIVE"
+	if strings.HasPrefix(client.apiKey, KeyPrefixTest) {
+		return "TEST"
 	}
 
-	return "TEST"
+	return "LIVE"
 }
 
 func (client *Client) BaseURL() string {
@@ -163,7 +165,7 @@ func (client *Client) DoWithHeaders(method string, path string, body any, result
 		}
 
 		shouldRetry, retryAfter := classifyForRetry(executeError)
-		if !shouldRetry {
+		if !shouldRetry || !safeToRetry(method, path, executeError) {
 			return executeError
 		}
 
@@ -305,6 +307,47 @@ func classifyForRetry(err error) (bool, time.Duration) {
 	}
 
 	return true, 0
+}
+
+// replayedPaths are the POST routes where the API answers a repeated
+// Idempotency-Key with the first result instead of acting again.
+var replayedPaths = map[string]struct{}{
+	"/v1/messages":            {},
+	"/v1/messages/batch":      {},
+	"/v1/campaigns":           {},
+	"/v1/appointments":        {},
+	"/v1/automations":         {},
+	"/v1/payment-connections": {},
+}
+
+// safeToRetry says whether repeating a transient failure cannot duplicate the
+// action, and whether waiting for it is reasonable.
+func safeToRetry(method, path string, err error) bool {
+	var apiError *APIError
+	isAPIError := errors.As(err, &apiError)
+	if isAPIError {
+		// A wait this long is a daily or hourly limit: report it instead of
+		// blocking the terminal. Marketing frequency only clears in hours.
+		if apiError.RetryAfter >= maxRetryAfter || apiError.BusinessCode() == "MARKETING_FREQUENCY_EXCEEDED" {
+			return false
+		}
+		// Refused before doing anything.
+		if apiError.StatusCode == http.StatusTooManyRequests ||
+			(apiError.StatusCode == http.StatusServiceUnavailable && apiError.Code != "TIMEOUT") {
+			return true
+		}
+	}
+
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodPut, http.MethodDelete:
+		return true
+	case http.MethodPost:
+		route, _, _ := strings.Cut(strings.TrimPrefix(path, "/api"), "?")
+		_, replayed := replayedPaths[route]
+		return replayed
+	default:
+		return false
+	}
 }
 
 func parseRetryAfter(headerValue string) time.Duration {

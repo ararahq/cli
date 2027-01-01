@@ -46,7 +46,7 @@ func TestCreateAPIKey_SendsNoModeAndReadsItFromTheKey(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	key, err := NewClient(server.URL, "ara_live_x").CreateAPIKey("ci")
+	key, err := NewClient(server.URL, "session-token").CreateAPIKey("ci")
 	if err != nil {
 		t.Fatal(err)
 	}

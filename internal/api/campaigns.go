@@ -3,11 +3,14 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 )
 
 const (
 	campaignsBasePath    = "/v1/campaigns"
 	campaignEstimatePath = "/v1/campaigns/estimate"
+	// campaignsPageSize is the largest page the API serves for campaigns.
+	campaignsPageSize = 100
 )
 
 type CampaignContact struct {
@@ -45,6 +48,7 @@ type CampaignResponse struct {
 	SentCount      int     `json:"sentCount,omitempty"`
 	DeliveredCount int     `json:"deliveredCount,omitempty"`
 	ReadCount      int     `json:"readCount,omitempty"`
+	Failed         int     `json:"failedCount,omitempty"`
 	ClickedCount   int     `json:"clickedCount,omitempty"`
 	ConvertedCount int     `json:"convertedCount,omitempty"`
 	ConvertedValue float64 `json:"convertedValue,omitempty"`
@@ -55,21 +59,10 @@ type CampaignResponse struct {
 	CreatedAt      string  `json:"createdAt,omitempty"`
 }
 
-// FailedCount reports how many messages of the campaign never reached the
-// "sent" state. The backend doesn't expose failedCount directly — it's
-// inferred from totalMessages minus sentCount. Returns 0 if the
-// CampaignResponse came from an endpoint that doesn't populate sentCount
-// (e.g. POST /v1/campaigns), so display code should guard with a check
-// like `if campaign.SentCount > 0 || campaign.TotalMessages == 0`.
+// FailedCount is how many messages failed, as counted by the API. The list and
+// detail endpoints send it; the create response does not, so it is zero there.
 func (campaign *CampaignResponse) FailedCount() int {
-	if campaign.TotalMessages <= 0 || campaign.SentCount <= 0 {
-		return 0
-	}
-	failed := campaign.TotalMessages - campaign.SentCount
-	if failed < 0 {
-		return 0
-	}
-	return failed
+	return campaign.Failed
 }
 
 // campaignListEnvelope mirrors Spring's Page<T> shape used by
@@ -117,13 +110,21 @@ func (client *Client) CreateCampaign(request CreateCampaignRequest, idempotencyK
 	return &response, nil
 }
 
+// ListCampaigns returns every campaign of the account, following the pages.
 func (client *Client) ListCampaigns() ([]CampaignResponse, error) {
-	var envelope campaignListEnvelope
-	if getError := client.Get(campaignsBasePath, &envelope); getError != nil {
-		return nil, fmt.Errorf("failed to list campaigns: %w", getError)
-	}
+	var campaigns []CampaignResponse
+	for page := 0; ; page++ {
+		var envelope campaignListEnvelope
+		path := fmt.Sprintf("%s?page=%d&size=%d", campaignsBasePath, page, campaignsPageSize)
+		if getError := client.Get(path, &envelope); getError != nil {
+			return nil, fmt.Errorf("failed to list campaigns: %w", getError)
+		}
 
-	return envelope.Content, nil
+		campaigns = append(campaigns, envelope.Content...)
+		if page+1 >= envelope.TotalPages {
+			return campaigns, nil
+		}
+	}
 }
 
 func (client *Client) GetCampaign(campaignID string) (*CampaignResponse, error) {
@@ -150,7 +151,7 @@ func (client *Client) EstimateCampaign(templateName string, recipientCount int) 
 		return nil, fmt.Errorf("recipient count must be greater than zero")
 	}
 
-	path := fmt.Sprintf("%s?templateName=%s&count=%d", campaignEstimatePath, templateName, recipientCount)
+	path := fmt.Sprintf("%s?templateName=%s&count=%d", campaignEstimatePath, url.QueryEscape(templateName), recipientCount)
 
 	var response CampaignEstimateResponse
 	if getError := client.Get(path, &response); getError != nil {

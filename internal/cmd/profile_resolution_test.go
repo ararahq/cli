@@ -176,7 +176,7 @@ func TestLogout_RemovesTheActiveProfileNotDefault(t *testing.T) {
 func TestModeLive_ActsOnTheResolvedProfileAndKeepsTheActiveOne(t *testing.T) {
 	recorded := twoProfiles(t)
 	configuration := loadConfig(t)
-	if err := config.StoreAPIKey("clientB", "ara_test_clientb_000000"); err != nil {
+	if err := config.StoreAPIKey("clientB", "session-clientb"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -184,7 +184,7 @@ func TestModeLive_ActsOnTheResolvedProfileAndKeepsTheActiveOne(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := "clientB POST /v1/api-keys Bearer ara_test_clientb_000000"
+	want := "clientB POST /v1/api-keys Bearer session-clientb"
 	if got := recorded.list(); !slices.Equal(got, []string{want}) {
 		t.Errorf("calls = %v, want %q (no ?mode=)", got, want)
 	}

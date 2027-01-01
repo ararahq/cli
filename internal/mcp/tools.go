@@ -33,6 +33,12 @@ const (
 	argBody           = "body"
 	argVariables      = "variables"
 	argScheduledAt    = "scheduledAt"
+	argChannel        = "channel"
+	argSubject        = "subject"
+	argHTML           = "html"
+	argReplyToEmail   = "replyToEmail"
+	argMediaURL       = "mediaUrl"
+	argSender         = "sender"
 	argDryRun         = "dryRun"
 	argIdempotencyKey = "idempotencyKey"
 	argCampaignName   = "campaignName"
@@ -191,10 +197,10 @@ func (server *Server) registerWriteTools() {
 	server.registerTool(
 		mcpsdk.NewTool(
 			toolSendMessage,
-			mcpsdk.WithDescription("Send a WhatsApp message. Use dryRun=true to preview the payload + cost without sending."),
+			mcpsdk.WithDescription("Send a message on WhatsApp (default), SMS or e-mail. Use dryRun=true to preview the payload + cost without sending."),
 			mcpsdk.WithString(argTo,
 				mcpsdk.Required(),
-				mcpsdk.Description("Recipient phone in E.164 (+5511999999999) or 'whatsapp:+E.164'."),
+				mcpsdk.Description("Recipient phone in E.164 (+5511999999999), or e-mail address when channel=email."),
 			),
 			mcpsdk.WithString(argTemplateName, mcpsdk.Description("Template name. Mutually exclusive with body.")),
 			mcpsdk.WithString(argBody, mcpsdk.Description("Freeform message body. Mutually exclusive with template.")),
@@ -202,6 +208,15 @@ func (server *Server) registerWriteTools() {
 				mcpsdk.Description("Template variables in declaration order."),
 				mcpsdk.WithStringItems(),
 			),
+			mcpsdk.WithString(argChannel,
+				mcpsdk.Description("Channel (default whatsapp). sms and email take text only, no template."),
+				mcpsdk.WithStringEnumItems([]string{"whatsapp", "sms", "email"}),
+			),
+			mcpsdk.WithString(argSubject, mcpsdk.Description("E-mail subject.")),
+			mcpsdk.WithString(argHTML, mcpsdk.Description("E-mail HTML body.")),
+			mcpsdk.WithString(argReplyToEmail, mcpsdk.Description("E-mail reply-to address.")),
+			mcpsdk.WithString(argMediaURL, mcpsdk.Description("WhatsApp media URL, with body as the caption.")),
+			mcpsdk.WithString(argSender, mcpsdk.Description("Number of the account to send from (E.164).")),
 			mcpsdk.WithString(argScheduledAt, mcpsdk.Description("ISO 8601 timestamp for scheduled delivery (optional).")),
 			mcpsdk.WithBoolean(argDryRun, mcpsdk.Description("If true, return payload + estimated cost without sending.")),
 			mcpsdk.WithString(argIdempotencyKey, mcpsdk.Description("Client-supplied idempotency key; auto-generated if omitted.")),

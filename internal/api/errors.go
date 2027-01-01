@@ -173,16 +173,46 @@ func ParseErrorResponse(statusCode int, body []byte) *APIError {
 		}
 	}
 
-	var flatError APIError
-	if unmarshalError := json.Unmarshal(body, &flatError); unmarshalError == nil && flatError.Code != "" {
-		flatError.StatusCode = statusCode
-		flatError.RawBody = rawBody
-		return &flatError
+	var flat struct {
+		Code    string          `json:"code"`
+		Message string          `json:"message"`
+		Path    string          `json:"path"`
+		Error   json.RawMessage `json:"error"`
+	}
+	_ = json.Unmarshal(body, &flat)
+
+	apiError := &APIError{StatusCode: statusCode, Code: flat.Code, Message: flat.Message, RawBody: rawBody}
+
+	// {"error":"text"} and {"error":"code","message":"text"}. The refusal of the
+	// authentication filter also has a string "error", next to "path": its text
+	// is only the HTTP status name, so the status message below says more.
+	var errorText string
+	if json.Unmarshal(flat.Error, &errorText) == nil && errorText != "" && flat.Path == "" {
+		if apiError.Message == "" {
+			apiError.Message = errorText
+		} else if apiError.Code == "" {
+			apiError.Code = errorText
+		}
 	}
 
-	return &APIError{
-		StatusCode: statusCode,
-		Message:    rawBody,
-		RawBody:    rawBody,
+	if apiError.Code == "" && apiError.Message == "" {
+		apiError.Message = messageForStatus(statusCode, rawBody, flat.Path != "")
+	}
+
+	return apiError
+}
+
+func messageForStatus(statusCode int, rawBody string, isFilterRefusal bool) string {
+	switch {
+	case statusCode == http.StatusUnauthorized:
+		return "not authenticated: the API key or session is invalid or expired, run 'arara login'"
+	case statusCode == http.StatusForbidden:
+		return "refused: this credential has no permission for this request"
+	case statusCode == http.StatusNotFound:
+		return "not found"
+	case rawBody == "" || isFilterRefusal:
+		return http.StatusText(statusCode)
+	default:
+		return rawBody
 	}
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"net/url"
 )
 
 const (
@@ -36,8 +37,21 @@ type ContactsListResponse struct {
 	TotalPages int               `json:"totalPages"`
 }
 
-type contactsBatchResponse struct {
-	ImportID string `json:"importId"`
+// ContactImportResult is what the API did with an import: some rows can be
+// skipped or refused while the request itself succeeds.
+type ContactImportResult struct {
+	ImportID string               `json:"importId"`
+	Created  int                  `json:"created"`
+	Updated  int                  `json:"updated"`
+	Skipped  int                  `json:"skipped"`
+	Errors   []ContactImportError `json:"errors"`
+}
+
+// ContactImportError is one refused row, by its position in the request.
+type ContactImportError struct {
+	Index  int    `json:"index"`
+	Phone  string `json:"phone"`
+	Reason string `json:"reason"`
 }
 
 func (client *Client) ListContacts(query string, page int, size int) (*ContactsListResponse, error) {
@@ -51,7 +65,7 @@ func (client *Client) ListContacts(query string, page int, size int) (*ContactsL
 
 	path := fmt.Sprintf("%s?page=%d&size=%d", contactsBasePath, page, size)
 	if query != "" {
-		path = fmt.Sprintf("%s&q=%s", path, query)
+		path = fmt.Sprintf("%s&q=%s", path, url.QueryEscape(query))
 	}
 
 	var response ContactsListResponse
@@ -77,17 +91,17 @@ func (client *Client) GetContact(phone string) (*ContactResponse, error) {
 	return &response, nil
 }
 
-func (client *Client) ImportContacts(contacts []ContactRequest) (string, error) {
+func (client *Client) ImportContacts(contacts []ContactRequest) (*ContactImportResult, error) {
 	if len(contacts) == 0 {
-		return "", fmt.Errorf("contacts list cannot be empty for import")
+		return nil, fmt.Errorf("contacts list cannot be empty for import")
 	}
 
-	var response contactsBatchResponse
+	var response ContactImportResult
 	if postError := client.Post(contactsBatchPath, contacts, &response); postError != nil {
-		return "", fmt.Errorf("failed to import contacts: %w", postError)
+		return nil, fmt.Errorf("failed to import contacts: %w", postError)
 	}
 
-	return response.ImportID, nil
+	return &response, nil
 }
 
 func (client *Client) GetContactStats() (map[string]int64, error) {

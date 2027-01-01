@@ -107,7 +107,7 @@ func TestValidateAPIKeyFormat_ErrorMessages(t *testing.T) {
 func TestVerifyAPIKeyWithServer_NoErrorOnSuccess(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`[]`))
+		_, _ = w.Write([]byte(`{"data":[]}`))
 	}))
 	t.Cleanup(server.Close)
 

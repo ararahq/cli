@@ -5,7 +5,7 @@ All notable changes to the Arara CLI are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-31
 
 ### Fixed
 
@@ -16,6 +16,27 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 - `keys create --mode TEST` is refused; it used to create a LIVE key.
 - `logout` and `profile remove` no longer make another account active by themselves.
 - `preCampaign`, `postCampaign` and `onError` hooks run on `campaigns create`.
+- `templates list` failed against the current API: it now reads every page and
+  the body preview. `campaigns list` returns every page, not only the first,
+  and shows the failure count sent by the API.
+- `logs` always said there were no messages.
+- `numbers` was refused for API keys.
+- After a browser login, `logs`, `status` and balances showed TEST data.
+- `contacts import` reports created, updated, skipped and refused rows;
+  `contacts stats` shows the segments the API returns; searches with spaces,
+  `+` or `&` are encoded.
+- `send --watch` no longer fails while a queued message is not stored yet, and
+  shows the failure reason.
+- Errors show the API message instead of raw JSON or an empty line.
+- Only requests that cannot duplicate an action are retried after a server or
+  network error; long rate limits are reported instead of waited for.
+- `keys` with an API key explains that it needs the browser login.
+
+### Added
+
+- `send --channel sms|email`, `--subject`, `--html`, `--reply-to-email`,
+  `--media-url` and `--sender`; the same fields in the `arara_send_message`
+  MCP tool.
 
 ### Removed
 

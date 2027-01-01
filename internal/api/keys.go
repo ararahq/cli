@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -23,7 +24,19 @@ type GeneratedAPIKey struct {
 	PlainTextKey string `json:"plainTextKey"`
 }
 
+// ErrKeysNeedSession is returned before any request: the API manages keys only
+// for a signed-in person, never for another API key.
+var ErrKeysNeedSession = errors.New("API keys cannot be managed with an API key: run 'arara login' (browser) and try again, or use the dashboard")
+
+func (client *Client) usesAPIKey() bool {
+	return strings.HasPrefix(client.apiKey, "ara_")
+}
+
 func (client *Client) ListAPIKeys() ([]APIKeyInfo, error) {
+	if client.usesAPIKey() {
+		return nil, ErrKeysNeedSession
+	}
+
 	var apiKeys []APIKeyInfo
 	if getError := client.Get(apiKeysBasePath, &apiKeys); getError != nil {
 		return nil, fmt.Errorf("failed to list API keys: %w", getError)
@@ -46,6 +59,10 @@ func (key *GeneratedAPIKey) Mode() string {
 
 // CreateAPIKey takes no mode: the API only issues LIVE keys.
 func (client *Client) CreateAPIKey(name string) (*GeneratedAPIKey, error) {
+	if client.usesAPIKey() {
+		return nil, ErrKeysNeedSession
+	}
+
 	if name == "" {
 		return nil, fmt.Errorf("name cannot be empty — describe where the key will be used")
 	}
@@ -61,6 +78,10 @@ func (client *Client) CreateAPIKey(name string) (*GeneratedAPIKey, error) {
 }
 
 func (client *Client) RevokeAPIKey(keyID string) error {
+	if client.usesAPIKey() {
+		return ErrKeysNeedSession
+	}
+
 	if keyID == "" {
 		return fmt.Errorf("API key ID cannot be empty")
 	}

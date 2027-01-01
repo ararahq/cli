@@ -55,7 +55,7 @@ func pathMatches(path, query, want string) bool {
 
 func TestWrappers_HappyPaths(t *testing.T) {
 	routes := []stubRoute{
-		{http.MethodGet, "/v1/templates", http.StatusOK, `[{"id":"t1","name":"hello","language":"pt_BR","body":"oi"}]`},
+		{http.MethodGet, "/v1/templates", http.StatusOK, `{"data":[{"id":"t1","name":"hello","language":"pt_BR","bodyPreview":"oi"}]}`},
 		{http.MethodGet, "/v1/templates/t1/status", http.StatusOK, `{"status":"APPROVED","category":"MARKETING"}`},
 		{http.MethodDelete, "/v1/templates/t1", http.StatusNoContent, ""},
 
@@ -71,7 +71,7 @@ func TestWrappers_HappyPaths(t *testing.T) {
 		{http.MethodPost, "/v1/api-keys", http.StatusCreated, `{"plainTextKey":"ara_test_xxxxxxxxxx"}`},
 		{http.MethodDelete, "/v1/api-keys/k1", http.StatusNoContent, ""},
 
-		{http.MethodGet, "/organizations/me/numbers", http.StatusOK, `[{"id":"n1","phoneNumber":"+5511"}]`},
+		{http.MethodGet, "/v1/organizations/me/numbers", http.StatusOK, `{"numbers":[{"id":"n1","phoneNumber":"+5511"}]}`},
 
 		{http.MethodPost, "/v1/campaigns", http.StatusCreated, `{"id":"camp1","status":"queued","totalMessages":1}`},
 		{http.MethodGet, "/v1/campaigns", http.StatusOK, `{"content":[{"id":"camp1","status":"queued","totalMessages":1}],"totalPages":1,"totalElements":1}`},
@@ -124,8 +124,8 @@ func TestWrappers_HappyPaths(t *testing.T) {
 	if _, err := client.GetContact(""); err == nil {
 		t.Error("GetContact must reject empty phone")
 	}
-	if importID, err := client.ImportContacts([]ContactRequest{{Phone: "+1"}}); err != nil || importID != "imp_1" {
-		t.Errorf("ImportContacts: err=%v importID=%q", err, importID)
+	if importID, err := client.ImportContacts([]ContactRequest{{Phone: "+1"}}); err != nil || importID.ImportID != "imp_1" {
+		t.Errorf("ImportContacts: err=%v importID=%+v", err, importID)
 	}
 	if _, err := client.ImportContacts(nil); err == nil {
 		t.Error("ImportContacts must reject empty list")
@@ -134,19 +134,19 @@ func TestWrappers_HappyPaths(t *testing.T) {
 		t.Errorf("GetContactStats: %v", err)
 	}
 
-	if _, err := client.ListAPIKeys(); err != nil {
+	if _, err := signedIn(client).ListAPIKeys(); err != nil {
 		t.Errorf("ListAPIKeys: %v", err)
 	}
-	if _, err := client.CreateAPIKey("ci-test"); err != nil {
+	if _, err := signedIn(client).CreateAPIKey("ci-test"); err != nil {
 		t.Errorf("CreateAPIKey: %v", err)
 	}
-	if _, err := client.CreateAPIKey(""); err == nil {
+	if _, err := signedIn(client).CreateAPIKey(""); err == nil {
 		t.Error("CreateAPIKey must reject empty name")
 	}
-	if err := client.RevokeAPIKey("k1"); err != nil {
+	if err := signedIn(client).RevokeAPIKey("k1"); err != nil {
 		t.Errorf("RevokeAPIKey: %v", err)
 	}
-	if err := client.RevokeAPIKey(""); err == nil {
+	if err := signedIn(client).RevokeAPIKey(""); err == nil {
 		t.Error("RevokeAPIKey must reject empty id")
 	}
 
@@ -241,9 +241,9 @@ func TestWrappers_ServerErrorBubblesUp(t *testing.T) {
 			return err
 		}},
 		{"GetContactStats", func() error { _, err := client.GetContactStats(); return err }},
-		{"ListAPIKeys", func() error { _, err := client.ListAPIKeys(); return err }},
-		{"CreateAPIKey", func() error { _, err := client.CreateAPIKey("n"); return err }},
-		{"RevokeAPIKey", func() error { return client.RevokeAPIKey("k1") }},
+		{"ListAPIKeys", func() error { _, err := signedIn(client).ListAPIKeys(); return err }},
+		{"CreateAPIKey", func() error { _, err := signedIn(client).CreateAPIKey("n"); return err }},
+		{"RevokeAPIKey", func() error { return signedIn(client).RevokeAPIKey("k1") }},
 		{"ListNumbers", func() error { _, err := client.ListNumbers(); return err }},
 		{"CreateCampaign", func() error {
 			_, err := client.CreateCampaign(CreateCampaignRequest{
@@ -289,7 +289,14 @@ func TestImportContacts_SerializesPayload(t *testing.T) {
 
 	client := newTestClient(server.URL)
 	got, err := client.ImportContacts([]ContactRequest{{Phone: "+1"}, {Phone: "+2"}})
-	if err != nil || got != "imp_zz" {
-		t.Errorf("ImportContacts: err=%v got=%q", err, got)
+	if err != nil || got.ImportID != "imp_zz" {
+		t.Errorf("ImportContacts: err=%v got=%+v", err, got)
 	}
+}
+
+// signedIn is the same client with a browser session, which key management needs.
+func signedIn(client *Client) *Client {
+	session := *client
+	session.apiKey = "session-token"
+	return &session
 }
