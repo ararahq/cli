@@ -5,6 +5,11 @@ All notable changes to the Arara CLI are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2027-01-01
+
+### Changed
+- Dependência `golang.org/x/text` atualizada para 0.39.0.
+
 ## [0.3.0] - 2026-12-31
 
 ### Fixed
