@@ -209,6 +209,10 @@ func runSendDryRun(client *api.Client, request api.SendMessageRequest) error {
 }
 
 func runSendWatch(client *api.Client, initial *api.MessageResponse) error {
+	if initial.ID == "" {
+		return fmt.Errorf("the message was accepted without an id, so it cannot be watched (status %s)", initial.Status)
+	}
+
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
@@ -222,7 +226,7 @@ func runSendWatch(client *api.Client, initial *api.MessageResponse) error {
 	for {
 		if isTerminalMessageStatus(current.Status) {
 			if isFailureMessageStatus(current.Status) {
-				return fmt.Errorf("message reached terminal failure status: %s", current.Status)
+				return fmt.Errorf("message reached terminal failure status: %s %s", current.Status, current.Reason)
 			}
 			return nil
 		}
@@ -238,9 +242,15 @@ func runSendWatch(client *api.Client, initial *api.MessageResponse) error {
 		}
 
 		updated, statusError := client.GetMessageStatus(initial.ID)
+		// A queued message can take a moment to exist after being accepted.
+		if api.IsNotFoundError(statusError) {
+			pollInterval = nextWatchInterval(pollInterval)
+			continue
+		}
 		if statusError != nil {
 			return fmt.Errorf("failed to fetch message status while watching: %w", statusError)
 		}
+		updated.TemplateName = initial.TemplateName
 
 		if updated.Status != current.Status {
 			emitWatchUpdate(updated)

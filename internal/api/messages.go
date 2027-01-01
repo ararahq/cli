@@ -34,16 +34,29 @@ type DryRunPreview struct {
 }
 
 type MessageResponse struct {
-	ID           string  `json:"id"`
-	Receiver     string  `json:"receiver"`
-	TemplateName string  `json:"templateName,omitempty"`
-	Body         string  `json:"body,omitempty"`
-	Status       string  `json:"status"`
-	MessageType  string  `json:"messageType,omitempty"`
-	Mode         string  `json:"mode,omitempty"`
-	Sender       string  `json:"sender,omitempty"`
-	Cost         float64 `json:"cost,omitempty"`
-	CreatedAt    string  `json:"createdAt,omitempty"`
+	ID       string `json:"id"`
+	Receiver string `json:"receiver"`
+	// TemplateName is not sent by the API: SendMessage copies it from the request.
+	TemplateName      string        `json:"templateName,omitempty"`
+	Body              string        `json:"body,omitempty"`
+	Status            string        `json:"status"`
+	Mode              string        `json:"mode,omitempty"`
+	Channel           string        `json:"channel,omitempty"`
+	Sender            string        `json:"sender,omitempty"`
+	Cost              float64       `json:"cost,omitempty"`
+	Reason            string        `json:"reason,omitempty"`
+	ProviderErrorCode string        `json:"providerErrorCode,omitempty"`
+	Times             *MessageTimes `json:"times,omitempty"`
+}
+
+// MessageTimes is null on queued answers.
+type MessageTimes struct {
+	CreatedAt   string `json:"createdAt,omitempty"`
+	SentAt      string `json:"sentAt,omitempty"`
+	DeliveredAt string `json:"deliveredAt,omitempty"`
+	ReadAt      string `json:"readAt,omitempty"`
+	FailedAt    string `json:"failedAt,omitempty"`
+	ReceivedAt  string `json:"receivedAt,omitempty"`
 }
 
 // UnmarshalJSON tolerates `"id": null` from the backend. The Kotlin DTO
@@ -76,6 +89,7 @@ func (client *Client) SendMessage(request SendMessageRequest) (*MessageResponse,
 	if postError := client.Post(messagesBasePath, request, &response); postError != nil {
 		return nil, fmt.Errorf("failed to send message: %w", postError)
 	}
+	response.TemplateName = request.TemplateName
 
 	return &response, nil
 }
