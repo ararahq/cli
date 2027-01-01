@@ -170,7 +170,7 @@ func runProfileRemove(_ *cobra.Command, arguments []string) error {
 	delete(configuration.Profiles, target)
 
 	if configuration.CurrentProfile == target {
-		configuration.CurrentProfile = pickAnyProfile(configuration)
+		configuration.CurrentProfile = profileAfterRemoval(configuration)
 	}
 
 	if saveErr := config.Save(configuration); saveErr != nil {
@@ -178,11 +178,7 @@ func runProfileRemove(_ *cobra.Command, arguments []string) error {
 	}
 
 	output.PrintSuccess(fmt.Sprintf("Profile %q removed.", target))
-	if configuration.CurrentProfile == "" {
-		output.PrintWarning("No profiles remain — run 'arara login' to create one.")
-	} else if configuration.CurrentProfile != target {
-		output.PrintInfo(fmt.Sprintf("Active profile is now %q", configuration.CurrentProfile))
-	}
+	announceProfileAfterRemoval(configuration)
 	return nil
 }
 
@@ -247,13 +243,6 @@ func printProfileSummaries(writer io.Writer, summaries []profileSummary) {
 			keyMark,
 		)
 	}
-}
-
-func pickAnyProfile(configuration *config.Config) string {
-	for name := range configuration.Profiles {
-		return name
-	}
-	return ""
 }
 
 func profileNamesForError(configuration *config.Config) string {

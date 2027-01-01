@@ -11,6 +11,9 @@ import (
 	"github.com/ararahq/cli/internal/output"
 )
 
+const noSandboxNotice = "TEST is not a sandbox: sends from an authenticated profile are real and billed. " +
+	"Preview with 'arara send --dry-run'."
+
 var modeCmd = &cobra.Command{
 	Use:   "mode [live|test]",
 	Short: "Switch the active profile between LIVE and TEST",
@@ -19,7 +22,11 @@ copying API keys around.
 
   arara mode          show the current mode
   arara mode live     create (or reuse) a LIVE key and persist it in the keyring
-  arara mode test     drop the LIVE key and fall back to TEST (re-run 'arara login' to refresh the OAuth session)
+  arara mode test     remove the stored key and label the profile TEST (re-run 'arara login' to authenticate again)
+
+TEST is only a local label, not a sandbox. The API has none: once you are
+authenticated again, sends are real and billed. To preview one without paying,
+use 'arara send --dry-run'.
 
 This command authenticates with whatever credential is already configured
 (OAuth session or existing API key) and stores the result in the OS keyring.
@@ -53,16 +60,16 @@ func showCurrentMode() error {
 	if loadError != nil {
 		return loadError
 	}
-	profileName := configuration.CurrentProfile
-	if profileName == "" {
-		profileName = "default"
-	}
+	profileName := config.ResolveProfileName(configuration, globalProfile)
 	profile := configuration.Profiles[profileName]
 	mode := strings.ToUpper(profile.Mode)
 	if mode == "" {
 		mode = strings.ToUpper(config.DefaultMode)
 	}
 	fmt.Fprintf(os.Stdout, "Profile %s -- %s\n", profileName, mode)
+	if mode == "TEST" {
+		output.PrintInfo(noSandboxNotice)
+	}
 	return nil
 }
 
@@ -79,7 +86,7 @@ func promoteToLive() error {
 		return nil
 	}
 
-	generatedKey, createError := client.CreateAPIKey("LIVE", resolveKeyName(""))
+	generatedKey, createError := client.CreateAPIKey(resolveKeyName(""))
 	if createError != nil {
 		output.PrintError(fmt.Sprintf("Failed to create LIVE key: %s", createError.Error()))
 		return createError
@@ -110,7 +117,8 @@ func demoteToTest() error {
 	profile := configuration.Profiles[profileName]
 
 	if strings.EqualFold(profile.Mode, "test") {
-		output.PrintInfo("Already in TEST mode.")
+		output.PrintInfo(fmt.Sprintf("Profile %q is already labelled TEST.", profileName))
+		output.PrintInfo(noSandboxNotice)
 		return nil
 	}
 
@@ -124,8 +132,9 @@ func demoteToTest() error {
 		return updateError
 	}
 
-	output.PrintSuccess(fmt.Sprintf("Switched profile %q to TEST.", profileName))
-	output.PrintInfo("Run 'arara login' to refresh the OAuth session before making requests.")
+	output.PrintSuccess(fmt.Sprintf("Removed the stored key and labelled profile %q as TEST.", profileName))
+	output.PrintInfo("Run 'arara login' to authenticate again before making requests.")
+	output.PrintInfo(noSandboxNotice)
 	return nil
 }
 
@@ -144,6 +153,5 @@ func updateProfileMode(profileName, mode, authType string) error {
 	profile.Mode = mode
 	profile.AuthType = authType
 	configuration.Profiles[profileName] = profile
-	configuration.CurrentProfile = profileName
 	return config.Save(configuration)
 }

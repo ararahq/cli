@@ -56,7 +56,7 @@ func oauthFlagEnabled() bool {
 }
 
 func runLogin(command *cobra.Command, arguments []string) error {
-	profileName := GetProfile()
+	profileName := loginTargetProfile()
 
 	// OAuth Device Flow is the default. API key path requires explicit --key
 	// or piping a key via stdin (CI scripts). This matches the modern pattern
@@ -89,6 +89,12 @@ func runLogin(command *cobra.Command, arguments []string) error {
 	output.PrintSuccess(fmt.Sprintf("Authenticated successfully! Profile: %s %s %s", profileName, output.DimStyle.Render("--"), maskedKey))
 
 	return nil
+}
+
+// loginTargetProfile is deliberately not GetProfile: login creates profiles,
+// and without --profile it writes to "default", whatever profile is active.
+func loginTargetProfile() string {
+	return config.ResolveProfileName(nil, globalProfile)
 }
 
 func runOAuthDeviceFlow(profileName string) error {

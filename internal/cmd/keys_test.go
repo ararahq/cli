@@ -40,7 +40,7 @@ func TestPrintCreatedKey_ShowsModeKeyAndWarning(t *testing.T) {
 	generated := &api.GeneratedAPIKey{PlainTextKey: "ara_live_visible_only_now_xyz"}
 	buffer := &bytes.Buffer{}
 
-	printCreatedKey(buffer, generated, "LIVE")
+	printCreatedKey(buffer, generated)
 
 	rendered := buffer.String()
 	if !strings.Contains(rendered, "ara_live_visible_only_now_xyz") {
@@ -58,8 +58,8 @@ func TestValidateKeyMode(t *testing.T) {
 	if err := validateKeyMode("LIVE", "LIVE"); err != nil {
 		t.Errorf("LIVE should be valid: %v", err)
 	}
-	if err := validateKeyMode("TEST", "TEST"); err != nil {
-		t.Errorf("TEST should be valid: %v", err)
+	if err := validateKeyMode("TEST", "TEST"); err == nil || !strings.Contains(err.Error(), "No key was created") {
+		t.Errorf("TEST must be refused, got: %v", err)
 	}
 	err := validateKeyMode("STAGING", "staging")
 	if err == nil {
@@ -105,7 +105,7 @@ func TestRunKeysCreateImpl_GoldenPathRendersKey(t *testing.T) {
 	_, client := fakeAPIServerJSON(t, http.StatusCreated, body)
 	buffer := &bytes.Buffer{}
 
-	if err := runKeysCreateImpl(client, output.FormatText, buffer, "LIVE", "test-key"); err != nil {
+	if err := runKeysCreateImpl(client, output.FormatText, buffer, "test-key"); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !strings.Contains(buffer.String(), "ara_live_brandnewfreshkeyxyz") {
@@ -118,7 +118,7 @@ func TestRunKeysCreateImpl_JSONOutput(t *testing.T) {
 	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
 	buffer := &bytes.Buffer{}
 
-	if err := runKeysCreateImpl(client, output.FormatJSON, buffer, "TEST", "test-key"); err != nil {
+	if err := runKeysCreateImpl(client, output.FormatJSON, buffer, "test-key"); err != nil {
 		t.Fatalf("err: %v", err)
 	}
 	if !strings.Contains(buffer.String(), `"plainTextKey"`) {

@@ -9,6 +9,8 @@ import (
 	"github.com/ararahq/cli/internal/output"
 )
 
+const fallbackProfileName = "default"
+
 var logoutCmd = &cobra.Command{
 	Use:   "logout",
 	Short: "Remove stored credentials for the current profile",
@@ -47,20 +49,35 @@ func removeProfileFromConfig(profileName string) error {
 	delete(configuration.Profiles, profileName)
 
 	if configuration.CurrentProfile == profileName {
-		configuration.CurrentProfile = selectRemainingProfile(configuration)
+		configuration.CurrentProfile = profileAfterRemoval(configuration)
 	}
 
 	if saveError := config.Save(configuration); saveError != nil {
 		return fmt.Errorf("failed to save configuration after profile removal: %w", saveError)
 	}
+	announceProfileAfterRemoval(configuration)
 
 	return nil
 }
 
-func selectRemainingProfile(configuration *config.Config) string {
-	for remainingName := range configuration.Profiles {
-		return remainingName
+// profileAfterRemoval never picks another account on the user's behalf: the next
+// send would be billed to it. Only "default", the documented fallback, takes over.
+func profileAfterRemoval(configuration *config.Config) string {
+	if _, exists := configuration.Profiles[fallbackProfileName]; exists {
+		return fallbackProfileName
 	}
 
 	return ""
+}
+
+func announceProfileAfterRemoval(configuration *config.Config) {
+	if configuration.CurrentProfile != "" {
+		output.PrintInfo(fmt.Sprintf("Active profile is now %q", configuration.CurrentProfile))
+		return
+	}
+	if len(configuration.Profiles) == 0 {
+		output.PrintWarning("No profiles remain — run 'arara login' to create one.")
+		return
+	}
+	output.PrintWarning("No profile is active — choose one with 'arara config set profile <name>' or pass --profile.")
 }

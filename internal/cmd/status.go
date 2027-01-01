@@ -42,7 +42,7 @@ func runStatus(command *cobra.Command, arguments []string) error {
 		return configError
 	}
 
-	profileName := configuration.CurrentProfile
+	profileName := config.ResolveProfileName(configuration, globalProfile)
 	mode := apiClient.Mode()
 
 	dashboardModel := tui.NewDashboardModel(apiClient, profileName, mode)

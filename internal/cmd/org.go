@@ -212,7 +212,7 @@ func promoteOrgToActiveProfile(configuration *config.Config, org api.Organizatio
 	}
 
 	if _, exists := configuration.Profiles[org.Slug]; !exists {
-		base := configuration.Profiles[configuration.CurrentProfile]
+		base := configuration.Profiles[config.ResolveProfileName(configuration, globalProfile)]
 		configuration.Profiles[org.Slug] = config.Profile{
 			APIKey:   base.APIKey,
 			APIURL:   nonEmpty(base.APIURL, config.DefaultAPIURL),
