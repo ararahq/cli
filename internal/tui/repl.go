@@ -1640,11 +1640,11 @@ func (repl REPLModel) executeContactsStatsCommand() tea.Cmd {
 		}
 
 		total := stats["total"]
-		active := stats["active"]
+		engaged := stats["engaged"]
 		optedOut := stats["optedOut"]
 
 		body := sMuted.Render("Total      ") + sValue.Render(fmt.Sprintf("%d", total)) + "\n" +
-			sMuted.Render("Active     ") + sSuccess.Render(fmt.Sprintf("%d", active)) + "\n" +
+			sMuted.Render("Engaged    ") + sSuccess.Render(fmt.Sprintf("%d", engaged)) + "\n" +
 			sMuted.Render("Opted-out  ") + sWarn.Render(fmt.Sprintf("%d", optedOut))
 
 		return commandResultMsg{title: "Contact Statistics", output: body}

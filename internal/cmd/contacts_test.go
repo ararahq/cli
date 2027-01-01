@@ -81,7 +81,7 @@ func TestContactsTableData_BuildsRowsAndFooter(t *testing.T) {
 func TestPrintContactStats_RendersAllFields(t *testing.T) {
 	stats := map[string]int64{
 		"total":    100,
-		"active":   85,
+		"engaged":  85,
 		"optedOut": 15,
 	}
 	buffer := &bytes.Buffer{}
@@ -89,7 +89,7 @@ func TestPrintContactStats_RendersAllFields(t *testing.T) {
 	printContactStats(buffer, stats)
 
 	rendered := buffer.String()
-	for _, expected := range []string{"Total:", "100", "Active:", "85", "Opted-out:", "15"} {
+	for _, expected := range []string{"Total:", "100", "Engaged:", "85", "Opted-out:", "15"} {
 		if !strings.Contains(rendered, expected) {
 			t.Errorf("output should contain %q, got:\n%s", expected, rendered)
 		}
@@ -158,14 +158,14 @@ func TestRunContactsListImpl_JSONOutput(t *testing.T) {
 }
 
 func TestRunContactsStatsImpl_GoldenPath(t *testing.T) {
-	body := `{"total":150,"active":120,"optedOut":30}`
+	body := `{"total":150,"engaged":120,"optedOut":30}`
 	_, client := fakeAPIServerJSON(t, http.StatusOK, body)
 	buffer := &bytes.Buffer{}
 
 	if err := runContactsStatsImpl(client, output.FormatText, buffer); err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	for _, expected := range []string{"Total:", "150", "Active:", "120", "Opted-out:", "30"} {
+	for _, expected := range []string{"Total:", "150", "Engaged:", "120", "Opted-out:", "30"} {
 		if !strings.Contains(buffer.String(), expected) {
 			t.Errorf("output should contain %q, got:\n%s", expected, buffer.String())
 		}
@@ -180,7 +180,7 @@ func TestRunContactsStatsImpl_ServerErrorReturnsError(t *testing.T) {
 }
 
 func TestRunContactsImportImpl_GoldenPath(t *testing.T) {
-	body := `{"importId":"imp_xyz"}`
+	body := `{"importId":"imp_xyz","created":2}`
 	_, client := fakeAPIServerJSON(t, http.StatusAccepted, body)
 	buffer := &bytes.Buffer{}
 
@@ -192,7 +192,7 @@ func TestRunContactsImportImpl_GoldenPath(t *testing.T) {
 	if err := runContactsImportImpl(client, output.FormatText, buffer, contacts); err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if !strings.Contains(buffer.String(), "Imported 2 contacts") {
+	if !strings.Contains(buffer.String(), "2 created") {
 		t.Errorf("expected confirmation, got: %q", buffer.String())
 	}
 	if !strings.Contains(buffer.String(), "imp_xyz") {

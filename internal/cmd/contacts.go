@@ -168,19 +168,23 @@ func runContactsImport(command *cobra.Command, arguments []string) error {
 }
 
 func runContactsImportImpl(client *api.Client, format output.Format, writer io.Writer, contacts []api.ContactRequest) error {
-	importID, importError := client.ImportContacts(contacts)
+	result, importError := client.ImportContacts(contacts)
 	if importError != nil {
 		return fmt.Errorf("import contacts: %w", importError)
 	}
 
 	if format == output.FormatJSON {
-		return writeJSONIndentedTo(writer, map[string]any{
-			"importId": importID,
-			"count":    len(contacts),
-		})
+		return writeJSONIndentedTo(writer, struct {
+			*api.ContactImportResult
+			Count int `json:"count"`
+		}{result, len(contacts)})
 	}
 
-	fmt.Fprintf(writer, "Imported %d contacts successfully (import ID: %s)\n", len(contacts), importID)
+	fmt.Fprintf(writer, "Import %s: %d created, %d updated, %d skipped\n",
+		result.ImportID, result.Created, result.Updated, result.Skipped)
+	for _, refused := range result.Errors {
+		fmt.Fprintf(writer, "  row %d %s: %s\n", refused.Index, refused.Phone, refused.Reason)
+	}
 	return nil
 }
 
@@ -258,6 +262,9 @@ func printContactsTable(out io.Writer, response *api.ContactsListResponse) {
 
 func printContactStats(out io.Writer, stats map[string]int64) {
 	fmt.Fprintf(out, "  %-*s %d\n", contactLabelWidth, "Total:", stats["total"])
-	fmt.Fprintf(out, "  %-*s %d\n", contactLabelWidth, "Active:", stats["active"])
+	fmt.Fprintf(out, "  %-*s %d\n", contactLabelWidth, "New:", stats["newCount"])
+	fmt.Fprintf(out, "  %-*s %d\n", contactLabelWidth, "Engaged:", stats["engaged"])
+	fmt.Fprintf(out, "  %-*s %d\n", contactLabelWidth, "Silent:", stats["silent"])
+	fmt.Fprintf(out, "  %-*s %d\n", contactLabelWidth, "Dormant:", stats["dormant"])
 	fmt.Fprintf(out, "  %-*s %d\n", contactLabelWidth, "Opted-out:", stats["optedOut"])
 }

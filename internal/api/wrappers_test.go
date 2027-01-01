@@ -124,8 +124,8 @@ func TestWrappers_HappyPaths(t *testing.T) {
 	if _, err := client.GetContact(""); err == nil {
 		t.Error("GetContact must reject empty phone")
 	}
-	if importID, err := client.ImportContacts([]ContactRequest{{Phone: "+1"}}); err != nil || importID != "imp_1" {
-		t.Errorf("ImportContacts: err=%v importID=%q", err, importID)
+	if importID, err := client.ImportContacts([]ContactRequest{{Phone: "+1"}}); err != nil || importID.ImportID != "imp_1" {
+		t.Errorf("ImportContacts: err=%v importID=%+v", err, importID)
 	}
 	if _, err := client.ImportContacts(nil); err == nil {
 		t.Error("ImportContacts must reject empty list")
@@ -289,7 +289,7 @@ func TestImportContacts_SerializesPayload(t *testing.T) {
 
 	client := newTestClient(server.URL)
 	got, err := client.ImportContacts([]ContactRequest{{Phone: "+1"}, {Phone: "+2"}})
-	if err != nil || got != "imp_zz" {
-		t.Errorf("ImportContacts: err=%v got=%q", err, got)
+	if err != nil || got.ImportID != "imp_zz" {
+		t.Errorf("ImportContacts: err=%v got=%+v", err, got)
 	}
 }

@@ -218,11 +218,11 @@ func (server *Server) handleImportContacts(_ context.Context, request mcpsdk.Cal
 		return validationErrorResult("contacts list cannot be empty")
 	}
 
-	importID, importErr := server.apiClient.ImportContacts(contacts)
+	result, importErr := server.apiClient.ImportContacts(contacts)
 	if importErr != nil {
 		return errorResult(importErr)
 	}
-	return successResult(map[string]string{"importId": importID})
+	return successResult(result)
 }
 
 func (server *Server) dryRunSendMessage(sendRequest api.SendMessageRequest) (*mcpsdk.CallToolResult, error) {
